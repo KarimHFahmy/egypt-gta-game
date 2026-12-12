@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Masr or Egypt?</title>
-<meta name="claude:search" content="An open-world 3D driving and walking game set in a satirical Cairo, playable in Egyptian Arabic and English. Players drive toktoks, microbuses and luxury SUVs between working-class 'Masr' and the gated-compound 'Egypt' across the Nile, doing missions like microbus shifts, koshary deliveries and getting into a members-only beach club. Low-poly sunlit city with day-night cycle, inflation, minimap and a branching ending, in the spirit of classic open-world crime-sandbox games.">
+<meta name="claude:search" content="An open-world 3D driving and walking game set in a satirical Cairo and Giza, playable in Egyptian Arabic and English. Players drive toktoks, microbuses and luxury SUVs along real streets (Tahrir, Faisal, El Haram, Sudan St, 26th of July, the Nile Corniche) between working-class Masr in Dokki, Imbaba and Bulaq El Dakrour and the gated Fifth Settlement compounds of Egypt, crossing Kasr El Nil Bridge past its lions, Cairo Tower, feluccas and houseboats. Missions include microbus shifts, koshary deliveries and getting into a members-only North Coast beach club. Arabic shopfronts, bilingual street signs, HDR bloom, day-night cycle, inflation, minimap and a branching ending.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 .meterpop{left:50%;top:36px;transform:translateX(-50%)}
 #mmWrap{position:absolute;top:12px;right:12px;width:180px;height:180px}
 #mm{width:180px;height:180px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+#place{position:absolute;top:186px;right:0;width:240px;text-align:right;font:600 13px/1.35 Cairo,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6)}
 .tr-btns{position:absolute;top:198px;right:12px;display:flex;gap:6px;pointer-events:auto}
 .tr-btns button{min-height:44px;min-width:44px;padding:6px 12px;background:var(--panel);font-weight:800;font-size:14px}
 #speedo{position:absolute;bottom:52px;right:18px;text-align:right;text-shadow:0 2px 4px #000}
@@ -155,7 +156,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
     <div class="bar" dir="ltr"><div id="knob2"></div></div>
     <div id="identLbl"></div>
   </div>
-  <div id="mmWrap"><canvas id="mm" width="360" height="360"></canvas></div>
+  <div id="mmWrap"><canvas id="mm" width="360" height="360"></canvas><div id="place"></div></div>
   <div class="tr-btns"><button id="btnLang" data-t="lang"></button><button id="btnPause" aria-label="pause">II</button></div>
   <div id="speedo" hidden><span id="spd" class="big"></span> <small data-t="kmh"></small><div id="vname"></div><div id="radio"></div></div>
   <div id="prompt"></div>
@@ -169,7 +170,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 
 <div id="pause" class="ov" hidden><div class="panel">
   <h2 class="big" data-t="paused"></h2>
-  <div class="row"><button id="pResume" data-t="resume"></button><button id="pLang" data-t="lang"></button><button id="pSound"></button><button id="pRestart" data-t="restart"></button></div>
+  <div class="row"><button id="pResume" data-t="resume"></button><button id="pLang" data-t="lang"></button><button id="pSound"></button><button id="pGfx"></button><button id="pRestart" data-t="restart"></button></div>
   <ul class="ctrl" id="ctrlList2"></ul>
 </div></div>
 
@@ -186,9 +187,10 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/three.bundle.min.js"></script>
 <script src="js/text.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/render.js"></script>
 <script src="js/world.js"></script>
 <script src="js/actors.js"></script>
 <script src="js/game.js"></script>

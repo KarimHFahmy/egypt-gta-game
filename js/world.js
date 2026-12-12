@@ -25,12 +25,12 @@ function zoneAt(x, z) {
 }
 
 // ---------- chunked batches (frustum culling per chunk) ----------
-const CH = 160, BATCH = {};
+const CH = 200, BATCH = {};
 function B(kind, x, z) {
   const k = kind + ':' + Math.floor(x / CH) + ':' + Math.floor(z / CH);
   return BATCH[k] || (BATCH[k] = { kind, b: new Batch(...(BATCH_TILE[kind] || [16, 14])) });
 }
-const BATCH_TILE = { plaster: [16, 14], brick: [16, 14], glass: [12, 14], villa: [20, 16], curb: [2, 100], plain: [16, 14], road: [16, 14] };
+const BATCH_TILE = { plaster: [16, 14], classic: [16, 14], brick: [16, 14], glass: [12, 14], villa: [20, 16], curb: [2, 100], plain: [16, 14], road: [16, 14], shop: [32, 3.5], tile: [3, 3], grass: [8, 8], signs: [1, 1] };
 const INST = {};
 const inst = (k, m, c) => (INST[k] || (INST[k] = [])).push([m, c]);
 
@@ -38,6 +38,68 @@ const PAL = ['#e8d4a8', '#d9b48f', '#e3c9a0', '#c9a27e', '#efe3c8', '#d8a47f', '
 const SIGNS_MASR = [['كشري الأسطى', '#c8102e', '#fff'], ['فول وطعمية', '#1d6b3a', '#ffe9a8'], ['صيدلية الشفا', '#0b7a5a', '#fff'], ['موبايلات وإكسسوارات', '#e30613', '#fff'], ['مكوجي رِجل', '#2a4d8f', '#fff'], ['حلاق الأناقة', '#111', '#f2c14e'],
   ['عصير قصب', '#3d8b2f', '#fff'], ['بقالة الأمانة', '#f2c14e', '#7a1010'], ['مستر محمد — فيزيا ثانوية عامة', '#fff', '#c8102e'], ['تصليح تكييفات', '#0d5ea8', '#fff'], ['حلواني', '#8b1d5c', '#fff'], ['ملابس جاهزة', '#5b2b82', '#fff'],
   ['سنترال', '#2a2a2a', '#fff'], ['أسماك', '#0f6e8c', '#fff'], ['عطارة', '#6b3e1e', '#f6d08a'], ['ورشة ميكانيكا', '#333', '#ffcc00'], ['كوافير', '#d23f88', '#fff'], ['خردوات', '#795548', '#fff']];
+
+// ---------- real places: street names and districts (Giza west bank, Corniche, New Cairo, North Coast) ----------
+const STREETS = {
+  x: { '-400': ['الطريق الدائري', 'Ring Road'], '-330': ['شارع المريوطية', 'Mariouteya St'], '-260': ['شارع ناهيا', 'Nahya St'], '-190': ['شارع السودان', 'Sudan St'], '-120': ['شارع الدقي', 'Dokki St'],
+       '-50': ['كورنيش النيل - العجوزة', 'Nile Corniche · Agouza'], '50': ['كورنيش النيل - جاردن سيتي', 'Nile Corniche · Garden City'],
+       '130': ['شارع البنفسج', 'El Banafseg St'], '240': ['محور محمد نجيب', 'Mohamed Naguib Axis'], '350': ['شارع الياسمين', 'El Yasmeen St'] },
+  z: { '-390': ['الطريق الساحلي', 'Coastal Rd'], '-350': ['شارع الوحدة', 'El Wehda St'], '-280': ['شارع البصراوي', 'El Basrawy St'], '-210': ['شارع مطار إمبابة', 'Imbaba Airport St'],
+       '-140': ['شارع ٢٦ يوليو', '26th of July St'], '-70': ['شارع شهاب', 'Shehab St'], '0': ['شارع التحرير', 'Tahrir St'], '70': ['شارع مصدق', 'Mossadak St'], '140': ['شارع مراد', 'Murad St'],
+       '210': ['شارع فيصل', 'Faisal St'], '280': ['شارع العشرين', 'El Eshreen St'], '350': ['شارع الهرم', 'El Haram St'] },
+  zE: { '-300': ['شارع اللوتس', 'El Lotus St'], '-150': ['شارع النرجس', 'El Narges St'], '0': ['شارع التسعين الشمالي', 'North 90th St'], '150': ['شارع التسعين الجنوبي', 'South 90th St'], '300': ['شارع الأندلس', 'El Andalus St'] },
+  bridge: { '-390': ['محور روض الفرج', 'Rod El Farag Axis'], '0': ['كوبري قصر النيل', 'Kasr El Nil Bridge'], '210': ['كوبري عباس', 'Abbas Bridge'] },
+};
+function districtAt(x, z) {
+  if (z < WD.BEACH) return x > 100 ? ['الساحل الشرير · سيدي عبد الرحمن', 'Evil Sahel · Sidi Abdel Rahman'] : ['الساحل الطيب · الساحل القديم', 'Good Sahel · the old North Coast'];
+  const W = WD.WALL; if (x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1) return ['التجمع الخامس · القاهرة الجديدة', 'Fifth Settlement · New Cairo'];
+  if (x > 35) return ['كورنيش النيل · جاردن سيتي', 'Nile Corniche · Garden City'];
+  if (x > -35) return ['النيل', 'The Nile'];
+  if (z < -175) return ['إمبابة', 'Imbaba'];
+  if (x < -225 && z < 175) return ['بولاق الدكرور', 'Bulaq El Dakrour'];
+  if (z < -70) return ['المهندسين والعجوزة', 'Mohandessin & Agouza'];
+  if (z < 175) return ['الدقي', 'Dokki'];
+  if (z < 245) return ['فيصل', 'Faisal'];
+  return ['الهرم', 'El Haram'];
+}
+const MAP_LABELS = [[-300, -300, ['إمبابة', 'IMBABA']], [-120, -110, ['المهندسين', 'MOHANDESSIN']], [-330, 20, ['بولاق الدكرور', 'BULAQ']], [-110, 60, ['الدقي', 'DOKKI']], [-240, 230, ['فيصل', 'FAISAL']], [-240, 330, ['الهرم', 'EL HARAM']],
+  [68, -230, ['جاردن سيتي', 'GARDEN CITY']], [270, 60, ['التجمع الخامس', 'FIFTH SETTLEMENT']], [-240, -420, ['الساحل الطيب', 'GOOD SAHEL']], [280, -420, ['سيدي عبد الرحمن', 'SIDI ABDEL RAHMAN']], [0, 330, ['النيل', 'NILE']]];
+function streetSignAtlas() { // blue bilingual Egyptian street plates, all in one texture
+  const names = []; for (const g of Object.values(STREETS)) for (const k in g) if (!names.some(n => n[0] === g[k][0])) names.push(g[k]);
+  const cols = 2, rows = Math.ceil(names.length / cols), W = 512, H = 128, c = mkCanvas(W * cols, H * rows), g = c.getContext('2d');
+  WD.signUV = {};
+  names.forEach(([ar, en], i) => {
+    const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+    g.fillStyle = '#17478c'; g.fillRect(x, y, W, H); g.strokeStyle = '#f4f4f4'; g.lineWidth = 7; g.strokeRect(x + 8, y + 8, W - 16, H - 16);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.direction = 'rtl'; g.font = '700 50px Cairo, sans-serif'; g.fillText(ar, x + W / 2, y + 48, W - 40);
+    g.direction = 'ltr'; g.font = '600 28px Cairo, sans-serif'; g.fillText(en, x + W / 2, y + 96, W - 40);
+    WD.signUV[ar] = [x / (W * cols), 1 - (y + H) / (H * rows), (x + W) / (W * cols), 1 - y / (H * rows)];
+  });
+  return texFrom(c, false, 8);
+}
+// a plate (both faces) in the signs batch: centre, axis 'x' (plate runs along x, faces ±z) or 'z'
+function plate(name, x, y, z, axis, w = 1.7, h = 0.42) {
+  const uv = WD.signUV[name[0]]; if (!uv) return; const [u0, v0, u1, v1] = uv, S = B('signs', x, z).b, c = _col.set('#ffffff').clone(), hw = w / 2, e = 0.03;
+  if (axis === 'x') {
+    S.quad([x - hw, y, z + e], [x + hw, y, z + e], [x + hw, y + h, z + e], [x - hw, y + h, z + e], 0, 0, 1, [u0, v0], [u1, v0], [u1, v1], [u0, v1], c);
+    S.quad([x + hw, y, z - e], [x - hw, y, z - e], [x - hw, y + h, z - e], [x + hw, y + h, z - e], 0, 0, -1, [u0, v0], [u1, v0], [u1, v1], [u0, v1], c);
+  } else {
+    S.quad([x + e, y, z + hw], [x + e, y, z - hw], [x + e, y + h, z - hw], [x + e, y + h, z + hw], 1, 0, 0, [u0, v0], [u1, v0], [u1, v1], [u0, v1], c);
+    S.quad([x - e, y, z - hw], [x - e, y, z + hw], [x - e, y + h, z + hw], [x - e, y + h, z - hw], -1, 0, 0, [u0, v0], [u1, v0], [u1, v1], [u0, v1], c);
+  }
+  B('plain', x, z).b.box(x, y - 0.02, z, axis === 'x' ? w + 0.08 : 0.05, h + 0.04, axis === 'x' ? 0.05 : w + 0.08, '#2a2a2a', { ao: false });
+}
+function streetSigns() {
+  const P = (x, z, hgt = 3.6) => B('plain', x, z).b.box(x, 0, z, 0.1, hgt, 0.1, '#3c3c3c', { ao: false });
+  for (const x of WD.RXM) for (const z of WD.ZS) {
+    const px = x + hwOf(x) + 0.7, pz = z + 7.7; P(px, pz);
+    plate(STREETS.z[z], px, 2.85, pz, 'x'); plate(STREETS.x[x], px, 3.35, pz, 'z');
+  }
+  for (const z of WD.ZE) if (STREETS.z[z]) { const px = 50 + 8.7, pz = z + 7.7; P(px, pz); plate(STREETS.x[50], px, 2.85, pz, 'z'); plate(STREETS.z[z], px, 3.35, pz, 'x'); }
+  for (const z of WD.CZ) for (const x of WD.CX) { const px = x + 7.7, pz = z + 7.7; P(px, pz); plate(STREETS.zE[z], px, 2.85, pz, 'x'); plate(STREETS.x[x], px, 3.35, pz, 'z'); }
+  for (const bz of WD.BR) for (const sx of [-1, 1]) { const px = sx * 47, pz = bz - 9.6; for (const dx of [-1.3, 1.3]) P(px + dx, pz, 4.4); plate(STREETS.bridge[bz], px, 3.7, pz, 'x', 3.4, 0.84); }
+}
 
 // ---------- road graph ----------
 function node(x, z, zone) { const k = x + ',' + z; let n = WD.nodes.get(k); if (!n) { n = { x, z, zone, e: [] }; WD.nodes.set(k, n); } return n; }
@@ -57,17 +119,21 @@ function buildGraph() {
 // ---------- materials ----------
 let MAT;
 function makeMaterials() {
-  const F = {}; for (const k of ['plaster', 'brick', 'glass', 'villa']) F[k] = facade(k);
-  const fm = k => { const m = new THREE.MeshLambertMaterial({ map: F[k].map, emissiveMap: F[k].lit, emissive: new THREE.Color('#ffc98a'), emissiveIntensity: 0, vertexColors: true }); WD.mats.push(m); return m; };
-  const water = new THREE.MeshPhongMaterial({ color: '#2f8fa0', map: waterTex(), shininess: 90, specular: '#cfe9ef', transparent: true, opacity: 0.94 });
-  water.map.repeat.set(30, 30);
+  const F = {}; for (const k of ['plaster', 'classic', 'brick', 'glass', 'villa']) F[k] = facade(k);
+  F.shop = shopTex();
+  const fm = k => { const m = new THREE.MeshLambertMaterial({ map: F[k].map, emissiveMap: F[k].lit, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true }); WD.mats.push(m); return m; };
   MAT = {
-    plaster: fm('plaster'), brick: fm('brick'), glass: fm('glass'), villa: fm('villa'),
+    plaster: fm('plaster'), classic: fm('classic'), brick: fm('brick'), glass: fm('glass'), villa: fm('villa'), shop: fm('shop'),
     plain: new THREE.MeshLambertMaterial({ vertexColors: true }),
     road: new THREE.MeshLambertMaterial({ map: roadTex(), vertexColors: true }),
     curb: new THREE.MeshLambertMaterial({ map: curbTex(), vertexColors: true }),
-    water,
+    tile: new THREE.MeshLambertMaterial({ map: tileTex(), vertexColors: true }),
+    grass: new THREE.MeshLambertMaterial({ map: grassTex(), vertexColors: true }),
+    signs: new THREE.MeshLambertMaterial({ map: streetSignAtlas(), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0 }),
+    sea: waterMat({ deep: '#1d6d86', amp: 1, scale: 0.6 }), nile: waterMat({ deep: '#2a6f6a', amp: 0.8, scale: 1 }), lagoon: waterMat({ deep: '#21b8c4', amp: 0.4, scale: 1.4 }),
+    neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
+  MAT.signs.emissiveMap = MAT.signs.map; WD.signs.push(MAT.signs);
 }
 
 // ---------- helpers ----------
@@ -84,7 +150,7 @@ function sign(scene, text, bg, fg, x, y, z, ry, w, h) {
 const SIDE = [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]];
 function sidewalk(x0, x1, z0, z1, color = '#b9b2a6', curb = true) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-  B('plain', cx, cz).b.box(cx, 0, cz, w, 0.15, d, color);
+  B('tile', cx, cz).b.box(cx, 0, cz, w, 0.15, d, color === '#b9b2a6' ? '#ffffff' : color, { ao: false, topUV: (x, z) => [x / 3, z / 3] });
   AREAS.push({ x0, x1, z0, z1, y: 0.15 });
   if (curb) {
     const c = B('curb', cx, cz).b, t = 0.35;
@@ -98,8 +164,14 @@ function masrBuilding(x0, x1, z0, z1, sides, o = {}) {
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const near = cx > -140 ? 4 : 0;
   const floors = o.floors || RI(3 + (near ? 2 : 0), 9 + near), h = floors * 3.5;
-  const brick = o.brick ?? rnd() < 0.4, kind = brick ? 'brick' : 'plaster', col = brick ? '#ffffff' : pick(PAL), uo = RI(0, 3) * 0.25;
+  const brick = o.brick ?? rnd() < 0.4, kind = brick ? 'brick' : (near && rnd() < 0.4 ? 'classic' : 'plaster'), col = brick ? '#ffffff' : kind === 'classic' ? pick(['#ffffff', '#f6ead8', '#f0e4cf', '#fbe9d2']) : pick(PAL), uo = RI(0, 3) * 0.25;
   B(kind, cx, cz).b.box(cx, 0, cz, w, h, d, col, { uo });
+  // ground-floor shops on every street-facing side
+  if (!o.noShops) { const S = B('shop', cx, cz).b, e = 0.07, y0 = 0.15, y1 = 3.45, su = () => RI(0, 7) * 0.125;
+    for (const sd of sides) {
+      if (sd === 0) S.face(x0, z1 + e, x1, z1 + e, y0, y1, 0, 1, '#ffffff', su()); else if (sd === 1) S.face(x1, z0 - e, x0, z0 - e, y0, y1, 0, -1, '#ffffff', su());
+      else if (sd === 2) S.face(x1 + e, z1, x1 + e, z0, y0, y1, 1, 0, '#ffffff', su()); else S.face(x0 - e, z0, x0 - e, z1, y0, y1, -1, 0, '#ffffff', su());
+    } }
   COL.box(x0, x1, z0, z1, h, { bld: brick ? 'brick' : 'masr' });
   const P = B('plain', cx, cz).b;
   // unfinished top floor + rebar: the classic "we'll finish it for the son's wedding"
@@ -142,7 +214,7 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
     P.box(cx, 0, iz0 + 3, 20, 3.4, 4, '#d8cbb0'); COL.box(cx - 10, cx + 10, iz0 + 1, iz0 + 5, 3.4);
     for (let i = -2; i <= 2; i++) P.box(cx + i * 8, 0, iz1 - 6, 0.2, 3.2, 0.2, '#555');
     P.box(cx, 3.2, iz1 - 6, 36, 0.2, 5, '#2f6f8f');
-    sign(scene, 'موقف الميكروباص', '#2f6f8f', '#fff', cx, 4.6, iz1 - 3.4, 0, 12, 2);
+    sign(scene, 'موقف ميكروباص الدقي', '#2f6f8f', '#fff', cx, 4.6, iz1 - 3.4, 0, 12, 2);
     return;
   }
   if (special === 'park') {
@@ -173,10 +245,11 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
   if (special === 'hospital') {
     B('plaster', cx, cz).b.box(cx, 0, cz, ix1 - ix0, 17.5, iz1 - iz0, '#f4f4f0', { uo: 0 });
     COL.box(ix0, ix1, iz0, iz1, 17.5, { bld: 'masr' });
-    sign(scene, 'مستشفى عام', '#fff', '#c8102e', cx, 14, iz1 + 0.1, 0, 14, 2.4);
+    sign(scene, 'مستشفى الجيزة العام', '#fff', '#c8102e', cx, 14, iz1 + 0.1, 0, 14, 2.4);
     sign(scene, 'طوارئ', '#c8102e', '#fff', cx, 3.4, iz1 + 0.1, 0, 6, 1.2);
     return;
   }
+  if (cx > -210 && !special) for (let x = x0 + 6; x < x1 - 4; x += R(9, 15)) for (const z of [z0 + 1.1, z1 - 1.1]) if (rnd() < 0.55 && !(Math.abs(z - 9) < 4 && x > -105 && x < -55)) streetTree(x, z);
   // regular block: split into lots
   const nx = (ix1 - ix0) > 36 ? (rnd() < 0.5 ? 3 : 2) : ((ix1 - ix0) > 18 ? 2 : 1);
   const nz = (iz1 - iz0) > 36 ? (rnd() < 0.5 ? 3 : 2) : ((iz1 - iz0) > 18 ? 2 : 1);
@@ -185,13 +258,7 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const sides = []; if (j === nz - 1) sides.push(0); if (j === 0) sides.push(1); if (i === nx - 1) sides.push(2); if (i === 0) sides.push(3);
     const bx0 = xs[i] + 0.25, bx1 = xs[i + 1] - 0.25, bz0 = zs[j] + 0.25, bz1 = zs[j + 1] - 0.25;
-    masrBuilding(bx0, bx1, bz0, bz1, sides, special === 'edge' ? { brick: true, floors: RI(2, 5) } : {});
-    // shop signs on ground floor
-    if (sides.length && rnd() < 0.5) {
-      const s = pick(sides), [ox, oz, ry] = SIDE[s], sg = pick(SIGNS_MASR);
-      const sx = s === 2 ? bx1 + 0.12 : s === 3 ? bx0 - 0.12 : (bx0 + bx1) / 2, sz = s === 0 ? bz1 + 0.12 : s === 1 ? bz0 - 0.12 : (bz0 + bz1) / 2;
-      if ((s < 2 ? bx1 - bx0 : bz1 - bz0) > 7) sign(scene, sg[0], sg[1], sg[2], sx, 3.0, sz, ry, 6, 1.1);
-    }
+    masrBuilding(bx0, bx1, bz0, bz1, sides, special === 'edge' ? { brick: true, floors: RI(2, 5), noShops: rnd() < 0.6 } : {});
   }
   if (special === 'market') {
     for (let k = 0; k < 8; k++) { const x = lerp(ix0, ix1, (k + .5) / 8), c = pick(['#c8102e', '#f2c14e', '#2a7d4f', '#e86a1c', '#2a5da8']);
@@ -238,7 +305,7 @@ function compound(scene) {
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
     const x0 = xs[i] + (i ? 7 : 1), x1 = xs[i + 1] - (i < xs.length - 2 ? 7 : 1), z0 = zs[j] + (j ? 7 : 1), z1 = zs[j + 1] - (j < zs.length - 2 ? 7 : 1);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    P([cx, cz]).box(cx, 0, cz, x1 - x0, 0.12, z1 - z0, '#86b866');
+    B('grass', cx, cz).b.box(cx, 0, cz, x1 - x0, 0.12, z1 - z0, '#ffffff', { ao: false, topUV: (x, z) => [x / 8, z / 8] });
     AREAS.push({ x0, x1, z0, z1, y: 0.12 });
     WD.pedRects.push({ x0: x0 + 1.5, x1: x1 - 1.5, z0: z0 + 1.5, z1: z1 - 1.5, zone: 'egypt' });
     const curb = B('curb', cx, cz).b;
@@ -318,7 +385,7 @@ function padel(scene, x0, x1, z0, z1) {
 function lagoon(scene, x0, x1, z0, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, P = B('plain', cx, cz).b;
   P.geo(new THREE.CylinderGeometry(1, 1, 0.1, 40), mtx(cx, 0.12, cz, 0, 40, 1, 58), '#f0dfb0');
-  const lm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40), new THREE.MeshPhongMaterial({ color: '#36d3d8', shininess: 120, specular: '#ffffff' }));
+  const lm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40), MAT.lagoon);
   lm.scale.set(32, 1, 48); lm.position.set(cx, 0.2, cz); scene.add(lm);
   for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, x = cx + Math.cos(a) * 37, z = cz + Math.sin(a) * 54; inst('lounge', mtx(x, 0.2, z, -a + Math.PI / 2), '#ffffff'); if (k % 2) { inst('umbP', mtx(x + 1, 0, z, 0, 1, 2.6, 1), '#dddddd'); inst('umbC', mtx(x + 1, 2.6, z, 0, 1.2, 1, 1.2), '#ffffff'); } }
   sign(scene, 'Crystal Lagoon', '#ffffff', '#0d7f8c', cx, 3, z1 - 0.6, 0, 8, 1.2);
@@ -340,7 +407,7 @@ function beaches(scene) {
   // Good Sahel: public, crowded, colourful
   for (let i = 0; i < 260; i++) { const x = R(-430, -45), z = R(-436, -402); inst('umbP', mtx(x, 0, z, 0, 1, 2.4, 1), '#cccccc'); inst('umbC', mtx(x, 2.4, z, 0, 1, 1, 1), pick(['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#457b9d', '#ff6b9a', '#06d6a0'])); }
   for (let i = 0; i < 160; i++) inst('chair', mtx(R(-430, -45), 0, R(-436, -402), R(0, 6)), pick(['#d62828', '#1d4ed8', '#f8f8f8', '#16a34a']));
-  sign(scene, 'شاطئ عام — الدخول مجاني', '#0d6e8a', '#fff', -240, 4, S + 0.4, Math.PI, 12, 1.8);
+  sign(scene, 'شاطئ عام · الساحل القديم — الدخول مجاني', '#0d6e8a', '#fff', -240, 4, S + 0.4, Math.PI, 14, 1.8);
   B('plain', -238, S).b.box(-240, 0, S + 0.6, 0.3, 4, 0.3, '#555'); B('plain', -236, S).b.box(-234, 0, S + 0.6, 0.3, 4, 0.3, '#555');
   WD.wander.push({ x0: -430, x1: -45, z0: -438, z1: -402, zone: 'masr', n: 1 });
   WD.pos.corn = { x: -200, z: -404 };
@@ -349,7 +416,7 @@ function beaches(scene) {
   const wl = (x0, x1, z0, z1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; P([cx, cz]).box(cx, 0, cz, x1 - x0, 3.6, z1 - z0, '#f7f5ef'); COL.box(x0, x1, z0, z1, 3.6, { bld: 'wall' }); };
   for (const [a, b] of [[120, 272], [288, 445]]) for (let x = a; x < b; x += 60) wl(x, Math.min(b, x + 60), S - 0.7, S + 0.7);
   wl(119.3, 120.7, -436, S); // gap at the waterline: the old shortcut
-  gate(scene, 'sahel', 280, S, 'x', 'BLANC BAY · members only');
+  gate(scene, 'sahel', 280, S, 'x', 'BLANC BAY · Sidi Abdel Rahman\nmembers only');
   for (let i = 0; i < 12; i++) { const x = 140 + i * 24, z = -418; P([x, z]).box(x, 0, z, 6, 0.2, 6, '#e8e0d0'); P([x, z]).box(x, 3, z, 6.4, 0.2, 6.4, '#ffffff'); for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) P([x, z]).box(x + a, 0, z + b, 0.15, 3, 0.15, '#e8e0d0'); inst('lounge', mtx(x - 1, 0.25, z, 0), '#ffffff'); inst('lounge', mtx(x + 1.2, 0.25, z, 0), '#ffffff'); }
   P([300, -408]).box(300, 0, -407, 30, 0.12, 10, '#e1d6c3'); P([300, -408]).box(300, 0.12, -407, 28, 0.03, 8, '#4fd5e8');
   P([230, -406]).box(230, 0, -406, 6, 1.4, 3, '#1a1a1a'); P([230, -406]).box(226, 0, -406, 1.4, 3, 1.4, '#111'); P([230, -406]).box(234, 0, -406, 1.4, 3, 1.4, '#111');
@@ -371,6 +438,12 @@ function cornicheEast(scene) {
     P([x, z]).box(x, 0, z, 0.8, 9, 0.8, '#6b6b6b'); P([x, z]).box(x, 9, z, 0.6, 7.4, 16.4, '#2b2b2b'); COL.box(x - .4, x + .4, z - .4, z + .4, 9);
     sign(scene, b[0], b[1], b[2], x - 0.35, 12.7, z, -Math.PI / 2, 16, 7);
   });
+  sidewalk(37.5, 42, -398, 395, '#cfc5b0', false);
+  for (let z = -396; z < 396; z += 66) { const z2 = Math.min(396, z + 66), cz = (z + z2) / 2;
+    B('tile', 60, cz).b.box(59.6, 0, cz, 3.2, 0.15, z2 - z, '#ffffff', { ao: false, topUV: (x, zz) => [x / 3, zz / 3] });
+    B('grass', 80, cz).b.box(79.5, 0, cz, 37, 0.1, z2 - z - 4, '#e6f0d8', { ao: false, topUV: (x, zz) => [x / 8, zz / 8] });
+    for (let k = 0; k < 3; k++) { const pz = z + 8 + k * 22; if (pz < 392 && !WD.BR.some(b => Math.abs(pz - b) < 12)) { palm(66, pz, 0.9); B('plain', 63, pz).b.box(62.6, 0.1, pz + 5, 0.6, 0.45, 2.2, '#7a5a3a'); } }
+  }
   // corniche café
   B('glass', 72, -40).b.box(72, 0, -40, 10, 4, 10, '#ffffff'); COL.box(67, 77, -45, -35, 4, { bld: 'glass' });
   sign(scene, 'Corniche Café', '#f6f1e8', '#1f8a8a', 66.85, 3.3, -40, -Math.PI / 2, 8, 1.2);
@@ -384,7 +457,112 @@ function lamps() {
   for (let z = -380; z <= 390; z += 22) { pts.push([-40.5, z], [40.5, z]); }
   for (const x of WD.CX) for (let z = -295; z <= 295; z += 28) pts.push([x - 7.5, z]);
   for (let x = -40; x <= 40; x += 20) for (const z of WD.BR) pts.push([x, z - 8.6], [x, z + 8.6]);
-  for (const [x, z] of pts) { const y = groundY(x, z); inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), '#ffffff'); }
+  for (const x of WD.RXM) for (let z = -380; z <= 390; z += 38) if (!WD.ZS.some(zz => Math.abs(zz - z) < 9)) pts.push([x + hwOf(x) + 0.5, z]);
+  const pools = [];
+  for (const [x, z] of pts) { const y = groundY(x, z), masr = x < -45; inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), masr ? '#e6fff2' : '#ffe0b0');
+    pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 11 : 13, masr ? '#a8ffd0' : '#ffb35c']); }
+  WD.poolPts = pools;
+}
+
+// ---------- street life: trees, parked cars, overhead wires ----------
+function streetTree(x, z) {
+  const h = R(2.6, 3.6);
+  inst('treeT', mtx(x, 0.15, z, 0, 1, h, 1), '#5b4030'); inst('treeC', mtx(x, h + 1.2, z, R(0, 6), R(2.2, 3.2), R(1.6, 2.2), R(2.2, 3.2)), pick(['#3f6e2f', '#4d7d33', '#36622a', '#56803a']));
+  COL.box(x - .3, x + .3, z - .3, z + .3, 4);
+}
+let PARKED = [];
+function parkedCars() {
+  const avoid = [[-78, 3.4], [-140, 4.2], [-300, 73.4], [-123.2, 40], [-88, 9], [-150, 9], [-100, -9], [-225, 9]];
+  const ok = (x, z) => !avoid.some(([a, b]) => Math.abs(a - x) < 9 && Math.abs(b - z) < 9) && !(x > -60 && WD.BR.some(b => Math.abs(z - b) < 20)) && !(WD.station && x > WD.station.x0 - 12 && x < WD.station.x1 + 12 && z > WD.station.z0 - 12 && z < WD.station.z1 + 12);
+  for (const e of WD.edges) {
+    const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || b.zone !== 'masr' || a.x > 0 || b.x > 0) continue;
+    if (a.x === b.x) { const hw = hwOf(a.x), z0 = Math.min(a.z, b.z) + 12, z1 = Math.max(a.z, b.z) - 12; for (const sd of [-1, 1]) for (let z = z0; z < z1; z += R(5.4, 7)) if (rnd() < 0.5 && ok(a.x + sd * (hw - 1.25), z)) PARKED.push([a.x + sd * (hw - 1.25), z, 0]); }
+    else { const z = a.z, x0 = Math.min(a.x, b.x) + 12, x1 = Math.max(a.x, b.x) - 12; for (const sd of [-1, 1]) for (let x = x0; x < x1; x += R(5.4, 7)) if (rnd() < 0.5 && ok(x, z + sd * 5.75)) PARKED.push([x, z + sd * 5.75, Math.PI / 2]); }
+  }
+  const CC = ['#f2f2f0', '#c9c9c4', '#2b2b2b', '#8a2c2c', '#c9b37a', '#6d8fa8', '#3f5e3a', '#dcdcdc', '#5b5b8f', '#b8862f', '#e8e2d0'];
+  for (const [x, z, yaw] of PARKED) { const hx = yaw ? 2.1 : 0.9, hz = yaw ? 0.9 : 2.1; COL.box(x - hx, x + hx, z - hz, z + hz, 1.6, { parked: 1 }); inst('parked', mtx(x, 0.04, z, yaw + (rnd() < 0.5 ? Math.PI : 0) + R(-0.04, 0.04)), pick(CC)); }
+}
+function carGeo() {
+  const b = new Batch();
+  b.box(0, 0.32, 0, 1.76, 0.62, 4.1, '#ffffff', { ao: false }); b.box(0, 0.94, -0.2, 1.56, 0.52, 2.1, '#ffffff', { ao: false });
+  b.box(0, 1.0, -0.2, 1.6, 0.36, 1.9, '#1d252c', { ao: false, top: false }); b.box(0, 1.0, -0.2, 1.4, 0.36, 2.16, '#1d252c', { ao: false, top: false });
+  for (const zz of [2.06, -2.06]) b.box(0, 0.36, zz, 1.8, 0.16, 0.1, '#8a8a8a', { ao: false });
+  for (const [x, z] of [[-0.8, 1.3], [0.8, 1.3], [-0.8, -1.3], [0.8, -1.3]]) b.box(x, 0, z, 0.26, 0.64, 0.64, '#151515', { ao: false });
+  for (const s of [-1, 1]) { b.box(s * 0.6, 0.72, 2.07, 0.3, 0.14, 0.04, '#fff4cc', { ao: false }); b.box(s * 0.6, 0.72, -2.07, 0.26, 0.12, 0.04, '#9a1010', { ao: false }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); return g;
+}
+const WIREG = new THREE.BoxGeometry(1, 1, 1);
+function wire(P, ax, ay, az, bx, by, bz, sag) {
+  const n = 6, pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(V3(lerp(ax, bx, t), lerp(ay, by, t) - sag * 4 * t * (1 - t), lerp(az, bz, t))); }
+  for (let i = 0; i < n; i++) { const a = pts[i], c = pts[i + 1], d = c.clone().sub(a), L = d.length(); const q = new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), d.normalize());
+    P.geo(WIREG, new THREE.Matrix4().compose(a.clone().add(c).multiplyScalar(0.5), q, V3(0.04, 0.04, L)), '#151515'); }
+}
+function wires() {
+  for (const e of WD.edges) { const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || a.x > 0 || b.x > 0 || a.x === b.x) continue;
+    for (let k = 0, n = RI(1, 3); k < n; k++) { const x = R(Math.min(a.x, b.x) + 12, Math.max(a.x, b.x) - 12); wire(B('plain', x, a.z).b, x, R(6.5, 9), a.z - 7.2, x + R(-4, 4), R(6.5, 9), a.z + 7.2, R(0.5, 1.1)); } }
+}
+
+// ---------- landmarks ----------
+function lion(P, x, z, dir) { // Kasr El Nil bridge lion on its plinth (bronze, recumbent, facing outward)
+  P.box(x, 0, z, 3.6, 1.0, 1.9, '#bdb39f'); P.box(x, 1.0, z, 3.3, 0.9, 1.6, '#d6ccb6'); P.box(x, 1.9, z, 3.5, 0.18, 1.8, '#bdb39f');
+  const L = (dx, y, dz, w, h, d) => P.box(x + dir * dx, 2.08 + y, z + dz, w, h, d, '#4f4230', { ao: false });
+  L(-0.2, 0, 0, 2.3, 0.75, 0.9); L(0.95, 0, 0, 0.9, 1.15, 1.1); L(1.25, 0.6, 0, 0.7, 0.62, 0.7); L(1.62, 0.66, 0, 0.3, 0.3, 0.4);
+  for (const s of [-1, 1]) L(1.55, 0, s * 0.28, 1.1, 0.22, 0.26); L(-1.45, 0.05, 0.35, 0.6, 0.12, 0.14);
+  COL.box(x - 1.8, x + 1.8, z - 0.95, z + 0.95, 3.2);
+}
+function cairoTower(scene, x, z) {
+  const P = B('plain', x, z).b;
+  P.box(x, 0, z, 16, 3.2, 16, '#d9cdb4'); P.box(x, 3.2, z, 12, 1.2, 12, '#cbbd9f');
+  const c = mkCanvas(256, 512), g = c.getContext('2d'), lc = mkCanvas(128, 256), lg = lc.getContext('2d');
+  g.fillStyle = '#4a3f33'; g.fillRect(0, 0, 256, 512); lg.fillStyle = '#000'; lg.fillRect(0, 0, 128, 256);
+  g.strokeStyle = '#d8c8a8'; g.lineWidth = 9; lg.strokeStyle = '#ffb469'; lg.lineWidth = 3;
+  for (let i = -8; i < 16; i++) for (const s of [1, -1]) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + s * 512 * 0.35, 512); g.stroke(); lg.beginPath(); lg.moveTo(i * 16, 0); lg.lineTo(i * 16 + s * 256 * 0.35, 256); lg.stroke(); }
+  const tex = texFrom(c), lit = texFrom(lc); tex.repeat.set(4, 6); lit.repeat.set(4, 6);
+  const m = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: lit, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0 }); WD.mats.push(m);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 4.4, 80, 20, 1, true), m); shaft.position.set(x, 44.4, z); shaft.castShadow = true; scene.add(shaft);
+  P.geo(new THREE.CylinderGeometry(3.25, 3.25, 80, 12), mtx(x, 44.4, z), '#3a3128');
+  P.geo(new THREE.CylinderGeometry(6.2, 3.3, 7, 20, 1, true), mtx(x, 87.9, z), '#cfc0a2');
+  P.geo(new THREE.CylinderGeometry(6.6, 6.6, 1.2, 20), mtx(x, 91.6, z), '#e4d9c3');
+  P.geo(new THREE.CylinderGeometry(4.8, 4.8, 3.4, 16), mtx(x, 93.9, z), '#2d3a42');
+  P.geo(new THREE.CylinderGeometry(5.2, 5.2, 0.6, 16), mtx(x, 95.9, z), '#e4d9c3');
+  P.geo(new THREE.CylinderGeometry(0.25, 0.6, 14, 8), mtx(x, 103, z), '#d33');
+  COL.box(x - 8, x + 8, z - 8, z + 8, 100, { bld: 'glass' });
+  sign(scene, 'برج القاهرة · Cairo Tower', '#f2e6c8', '#5a3b1a', x - 8.05, 2.2, z, -Math.PI / 2, 9, 1.1);
+  WD.pos.tower2 = { x: x - 10, z };
+}
+function feluccaGeo() {
+  const b = new Batch();
+  b.box(0, -0.25, 0, 1.6, 0.75, 5.6, '#f3f1ea', { ao: false }); b.box(0, 0.38, 0, 1.64, 0.14, 5.64, '#2f6fa6', { ao: false }); b.box(0, 0.3, 2.8, 1.0, 0.5, 0.6, '#f3f1ea', { ao: false });
+  b.geo(new THREE.CylinderGeometry(0.07, 0.09, 7.5, 6), mtx(0, 4.1, 1.1), '#6b4a2b');
+  const c = _col.set('#f6f0de').clone(); b.quad([0, 1.1, -2.4], [0, 1.4, 2.1], [0, 10.5, 2.9], [0, 10.5, 2.9], 1, 0, 0, [0, 0], [0, 0], [0, 0], [0, 0], c);
+  b.quad([0, 1.4, 2.1], [0, 1.1, -2.4], [0, 10.5, 2.9], [0, 10.5, 2.9], -1, 0, 0, [0, 0], [0, 0], [0, 0], [0, 0], c);
+  b.geo(new THREE.CylinderGeometry(0.05, 0.05, 10, 5), new THREE.Matrix4().compose(V3(0, 5.8, 0.25), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0, 0)), V3(1, 1, 1)), '#6b4a2b');
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); return g;
+}
+function nileBoats(scene) {
+  const segs = [[-380, -12], [12, 204], [222, 1300]];
+  const im = new THREE.InstancedMesh(feluccaGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 10); im.castShadow = true; scene.add(im);
+  WD.boats = { im, list: Array.from({ length: 10 }, (_, i) => { const s = segs[i % 3]; return { s, x: R(-22, 22), z: R(s[0] + 10, Math.min(s[1], 500) - 10), v: (rnd() < 0.5 ? -1 : 1) * R(1.2, 2.6), ph: R(0, 6) }; }) };
+  // houseboats (awamat) moored off the Agouza bank, and two lit party boats off Garden City
+  for (let k = 0; k < 4; k++) { const z = -330 + k * 34, x = -27, P = B('plain', x, z).b;
+    P.box(x, -0.5, z, 7, 1.3, 18, '#5a4632', { ao: false }); P.box(x, 0.8, z, 6, 3.2, 15, pick(['#f2ede0', '#e8dcc3', '#dfe8e4']), { ao: false });
+    for (let w = -6; w <= 6; w += 3) { P.box(x + 3.02, 1.7, z + w, 0.06, 1.4, 1.6, '#2b3a44', { ao: false }); }
+    P.box(x, 4.0, z, 6.6, 0.25, 15.6, '#7a5a3a', { ao: false }); COL.box(x - 3.5, x + 3.5, z - 9, z + 9, 4);
+  }
+  for (const z of [72, 128]) { const x = 26, P = B('plain', x, z).b, N = B('neon', x, z).b;
+    P.box(x, -0.4, z, 8, 1.4, 24, '#f4f4f4', { ao: false }); P.box(x, 1.0, z, 7, 2.6, 21, '#1d2b3a', { ao: false }); P.box(x, 3.6, z, 6, 2.2, 16, '#f0ebe0', { ao: false }); P.box(x, 5.8, z, 6.4, 0.2, 16.4, '#c8102e', { ao: false });
+    for (const [yy, ww, dd] of [[1.0, 7.06, 21.06], [3.6, 6.06, 16.06], [5.9, 6.5, 16.5]]) for (const sd of [-1, 1]) N.box(x + sd * ww / 2, yy + 0.05, z, 0.04, 0.12, dd, pick(['#ff2a6d', '#05d9e8', '#ffd319', '#7cff4f']), { ao: false });
+    COL.box(x - 4, x + 4, z - 12, z + 12, 6);
+  }
+}
+function updateBoats(dt, t) {
+  const B2 = WD.boats; if (!B2) return; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V3(1, 1, 1);
+  B2.list.forEach((b, i) => {
+    b.z += b.v * dt; if (b.z < b.s[0] + 8 || b.z > Math.min(b.s[1], 520) - 8) { b.v = -b.v; b.z = clamp(b.z, b.s[0] + 8, Math.min(b.s[1], 520) - 8); }
+    e.set(Math.sin(t * 1.3 + b.ph) * 0.03, b.v > 0 ? 0 : Math.PI, Math.sin(t + b.ph) * 0.05); q.setFromEuler(e);
+    m.compose(V3(b.x, 0.12 + Math.sin(t * 1.7 + b.ph) * 0.06, b.z), q, sc); B2.im.setMatrixAt(i, m);
+  });
+  B2.im.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- instanced props ----------
@@ -404,6 +582,7 @@ function flushInst(scene) {
     lounge: [up(new THREE.BoxGeometry(0.7, 0.3, 1.9)), new THREE.MeshLambertMaterial()],
     lampP: [lampPole, new THREE.MeshLambertMaterial()],
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
+    parked: [carGeo(), new THREE.MeshLambertMaterial({ vertexColors: true })],
   };
   for (const k in INST) {
     const list = INST[k], [g, m] = D[k];
@@ -425,10 +604,8 @@ function buildWorld(scene) {
   plane(scene, 100, 446, -398, -370, 0, '#bcae91');
   plane(scene, 100, 446, -370, 400, -0.01, '#9fbf7a');
   plane(scene, -446, 446, -441, -398, 0, '#ecd8a8');
-  const sea = plane(scene, -3000, 3000, -3000, -440, 0.04, null, MAT.water);
-  const nileM = MAT.water.clone(); nileM.map = MAT.water.map.clone(); nileM.map.repeat.set(2, 25); nileM.map.needsUpdate = true; nileM.color.set('#2b7f8a');
-  const nile = plane(scene, -35, 35, -440, 1400, 0.05, null, nileM);
-  WD.water.push(MAT.water.map, nileM.map);
+  plane(scene, -3000, 3000, -3000, -440, 0.04, null, MAT.sea);
+  plane(scene, -35, 35, -440, 1400, 0.05, null, MAT.nile);
   // river banks + promenades
   for (const s of [-1, 1]) {
     for (let z = -398; z < 400; z += 80) { const z2 = Math.min(400, z + 80), cz = (z + z2) / 2; B('plain', s * 36, cz).b.box(s * 36.2, -0.3, cz, 2.4, 0.9, z2 - z, '#b5a88f'); }
@@ -492,8 +669,18 @@ function buildWorld(scene) {
   for (let i = 0; i < 18; i++) { const x = R(480, 900), z = R(-500, 500), h = RI(3, 10) * 3.5; B('plain', x, z).b.box(x, 0, z, R(12, 24), h, R(12, 24), '#b8b2a6'); }
   for (let i = 0; i < 160; i++) { const x = R(-900, -460), z = R(-420, 700); B(rnd() < .5 ? 'brick' : 'plaster', x, z).b.box(x, 0, z, R(10, 24), RI(3, 9) * 3.5, R(10, 24), rnd() < .5 ? '#fff' : pick(PAL), { uo: 0 }); }
   for (let i = 0; i < 90; i++) { const x = R(-440, 440), z = R(410, 900); if (Math.abs(x) < 40) continue; B('brick', x, z).b.box(x, 0, z, R(10, 20), RI(2, 6) * 3.5, R(10, 20), '#fff', { uo: 0 }); }
+  streetSigns(); parkedCars(); wires(); nileBoats(scene);
+  for (const z of [-10.6, 10.6]) for (const sx of [-1, 1]) lion(B('plain', sx * 40, z).b, sx * 40, z, sx);
+  cairoTower(scene, 68, -155);
+  // the Citadel on the Muqattam skyline: Muhammad Ali mosque domes + pencil minarets
+  const cit = new THREE.MeshLambertMaterial({ color: '#cbb894', fog: false }), CG = new THREE.Group(); CG.position.set(900, 0, 1250); scene.add(CG);
+  const cm = (geo, x, y, z) => { const m = new THREE.Mesh(geo, cit); m.position.set(x, y, z); CG.add(m); };
+  cm(new THREE.BoxGeometry(260, 60, 120), 0, 30, 0); cm(new THREE.BoxGeometry(90, 40, 90), 0, 80, 0); cm(new THREE.SphereGeometry(42, 20, 10, 0, 6.3, 0, 1.6), 0, 100, 0);
+  for (const s of [-1, 1]) { cm(new THREE.SphereGeometry(22, 14, 8, 0, 6.3, 0, 1.6), s * 50, 100, 0); cm(new THREE.CylinderGeometry(4, 5, 150, 8), s * 52, 135, 52); cm(new THREE.ConeGeometry(5, 26, 8), s * 52, 223, 52); }
   lamps(); flushInst(scene);
-  for (const k in BATCH) { const { kind, b } = BATCH[k]; if (!b.p.length) continue; const m = b.mesh(MAT[kind], kind !== 'road' && kind !== 'curb'); scene.add(m); }
+  makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
+  const CAST = { plaster: 1, classic: 1, brick: 1, glass: 1, villa: 1, plain: 1 };
+  for (const k in BATCH) { const { kind, b } = BATCH[k]; if (!b.p.length) continue; const m = b.mesh(MAT[kind], !!CAST[kind]); if (kind === 'neon') m.receiveShadow = false; scene.add(m); }
   buildMinimap();
 }
 

@@ -28,6 +28,7 @@ const STR = {
   resume: { ar: 'كمّل', en: 'Resume' },
   restart: { ar: 'ابدأ من الأول', en: 'New game' },
   sound: { ar: 'الصوت', en: 'Sound' },
+  gfx: { ar: 'الجرافيكس', en: 'Graphics' }, gfxHigh: { ar: 'عالي', en: 'High' }, gfxFast: { ar: 'سريع', en: 'Fast' },
   on: { ar: 'شغال', en: 'on' }, off: { ar: 'مقفول', en: 'off' },
   lang: { ar: 'English', en: 'عربي' },
   day: { ar: 'يوم', en: 'Day' },

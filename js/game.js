@@ -6,7 +6,7 @@ const G = {
   money: 300, egypt: -30, health: 100, heat: 0, day: 1, dayT: 0.29, priceIdx: 1, usd: 49.6, done: [], flags: {}, stats: { asked: 0, sayes: 0, hits: 0, earned: 0 },
   started: false, paused: true, zone: null, vehicles: [], peds: [], npcs: {}, time: 0, shake: 0, hurtT: 0, police: null, busted: 0, map: false,
 };
-let scene, cam, renderer, sun, hemi, clock, skyCv, skyTex, P;
+let scene, cam, renderer, sun, hemi, clock, P;
 const K = {}, TJ = { x: 0, y: 0 };
 let camYaw = -Math.PI / 2, camPitch = 0.32, lastLook = -9, mouseDown = false;
 const line = a => L.lang === 'ar' ? a[0] : a[1];
@@ -14,23 +14,28 @@ const price = b => b * G.priceIdx;
 const RADIO = [STR.radioOff, { ar: 'مهرجانات FM', en: 'Mahraganat FM' }, { ar: 'Sahel Lo-fi', en: 'Sahel Lo-fi' }];
 
 // ---------- setup ----------
-function init() {
+async function init() {
+  // canvas signs are drawn with the web fonts, so wait for them (briefly)
+  try { await Promise.race([Promise.all(['48px Lalezar', '700 48px Cairo', '600 28px Cairo'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+  try { RD.high = localStorage.getItem('masr-egypt-gfx') !== 'fast'; } catch (e) {}
   const cv = $('c');
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.25 : 1.5));
-  renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  // HDR pipeline: scene renders into a half-float MSAA target, bloom + grade run there, then ACES tone mapping to sRGB
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   scene = new THREE.Scene();
   cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 3200);
-  skyCv = mkCanvas(2, 256); skyTex = new THREE.CanvasTexture(skyCv); scene.background = skyTex;
   scene.fog = new THREE.Fog('#d8c3a0', 80, 520);
-  hemi = new THREE.HemisphereLight('#fff4e0', '#8a7350', 0.75); scene.add(hemi);
-  sun = new THREE.DirectionalLight('#fff1d6', 0.95); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006;
+  makeSky(scene);
+  hemi = new THREE.HemisphereLight('#fff4e0', '#8a7350', 1.6); scene.add(hemi);
+  sun = new THREE.DirectionalLight('#fff1d6', 3); sun.castShadow = true;
+  const sc = sun.shadow.camera; sc.left = -SHADOW_R; sc.right = SHADOW_R; sc.top = SHADOW_R; sc.bottom = -SHADOW_R; sc.near = 1; sc.far = 520; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun); scene.add(sun.target);
+  setupPost(renderer);
   buildWorld(scene);
-  clock = new THREE.Clock();
+  clock = new THREE.Timer(); clock.connect(document);
   spawnAll();
+  makeBlobs(scene, 160);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   bindInput();
   applyLang();
@@ -169,6 +174,7 @@ function bindInput() {
   $('btnAr').onclick = () => startGame('ar', false); $('btnEn').onclick = () => startGame('en', false); $('btnCont').onclick = () => startGame(L.lang, true);
   $('pResume').onclick = () => setPause(false); $('pLang').onclick = () => toggleLang();
   $('pSound').onclick = () => { AU.setOn(!AU.on); applyLang(); };
+  $('pGfx').onclick = () => { RD.high = !RD.high; try { localStorage.setItem('masr-egypt-gfx', RD.high ? 'high' : 'fast'); } catch (e) {} applyQuality(renderer); applyLang(); };
   $('pRestart').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); };
   $('btnPause').onclick = () => setPause(!G.paused); $('btnLang').onclick = () => toggleLang();
   $('mapClose').onclick = () => toggleMap(false);
@@ -215,6 +221,7 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(STR[e.dataset.t]));
   $('ctrlList').innerHTML = $('ctrlList2').innerHTML = STR.ctrl[L.lang].map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('');
   $('pSound').textContent = tr(STR.sound) + ': ' + tr(AU.on ? STR.on : STR.off);
+  $('pGfx').textContent = tr(STR.gfx) + ': ' + tr(RD.high ? STR.gfxHigh : STR.gfxFast);
   $('touchF').textContent = tr(STR.touchF); $('touchE').textContent = tr(STR.touchE); $('touchH').textContent = tr(STR.touchH); $('touchJ').textContent = tr(STR.touchJ);
   document.title = tr(STR.title);
   newsTicker(); hud(true);
@@ -265,7 +272,7 @@ const BUS_STOPS = [[{ x: -225, z: 143 }, ['الإسعاف! الإسعاف!', 'Is
   [{ x: -263, z: 245 }, ['العتبة؟', 'Ataba?']], [{ x: -120, z: -300 }, ['رمسيس يا أسطى', 'Ramses, driver!']], [{ x: -397, z: 105 }, ['إمبابة! إمبابة!', 'Imbaba! Imbaba!']], [{ x: -190, z: 320 }, ['فيصل؟', 'Faisal?']]];
 const MIS = {
   m1: { title: { ar: 'صباح الفل', en: 'Morning of Jasmine' }, req: [], steps: [
-    { txt: { ar: 'امشي لقهوة عم صلاح واطلب شاي [E]', en: 'Walk to Uncle Salah\'s ahwa and order tea [E]' }, at: 'ahwa', r: 3.4, act: 'e',
+    { txt: { ar: 'امشي لقهوة عم صلاح في شارع التحرير واطلب شاي [E]', en: 'Walk to Uncle Salah\'s ahwa on Tahrir St and order tea [E]' }, at: 'ahwa', r: 3.4, act: 'e',
       done(next) { buy('ahwa', true); dialog([
         D('salah', 'صباح الفل يا ابني! الشاي ده عليا. بقى بعشرة جنيه… كان بجنيه ونص وأنا قدك.', 'Morning, son! Tea\'s on me. It\'s 10 pounds now. It was 1.50 when I was your age.'),
         D('salah', 'سمعت العيال بيقولوا إن فيه بلدين دلوقتي: مصر… و«Egypt».', 'The kids say there are two countries now: Masr… and "Egypt".'),
@@ -278,13 +285,13 @@ const MIS = {
 
   m2: { title: { ar: 'الميكروباص', en: 'The Microbus' }, giver: 'hamada', req: ['m1'], timer: [1, 270],
     intro: [D('hamada', 'إنت اللي عم صلاح باعتك؟ الميكروباص ده أكل عيشي، خلي بالك منه.', 'Salah sent you? This microbus is my livelihood. Take care of it.'),
-      D('hamada', 'لِم ركاب من تلات محطات ونزّلهم في موقف الكورنيش. وماتنساش: الكلاكس هو اللغة الرسمية. [H]', 'Pick up riders at three stops and drop them at the corniche stand. And remember: the horn is the official language. [H]')],
+      D('hamada', 'لِم ركاب من شارع مراد والمريوطية ومطار إمبابة، ونزّلهم في موقف كورنيش إمبابة. وماتنساش: الكلاكس هو اللغة الرسمية. [H]', 'Pick up riders on Murad St, Mariouteya and Imbaba Airport St, then drop them at the Imbaba corniche stand. And remember: the horn is the official language. [H]')],
     steps: [
-      { txt: { ar: 'اركب ميكروباص من الموقف [F]', en: 'Get in a microbus at the stand [F]' }, at: () => { const b = G.vehicles.find(v => v.type === 'microbus' && !v.ai); return b ? b.pos : WD.pos.station; }, r: 5, act: 'cond', check: () => P.vehicle && P.vehicle.type === 'microbus' },
-      { txt: { ar: 'روح محطة الإسعاف ووقف للركاب', en: 'Drive to the Is3af stop and stop for riders' }, at: BUS_STOPS[0][0], r: 10, act: 'stop', need: needBus, done(n) { board(5, BUS_STOPS[0][1]); n(); } },
-      { txt: { ar: 'محطة الجيزة — وقف للركاب', en: 'Giza stop — stop for riders' }, at: BUS_STOPS[1][0], r: 10, act: 'stop', need: needBus, done(n) { board(4, BUS_STOPS[1][1]); n(); } },
-      { txt: { ar: 'محطة التحرير — وقف للركاب', en: 'Tahrir stop — stop for riders' }, at: BUS_STOPS[2][0], r: 10, act: 'stop', need: needBus, done(n) { board(5, BUS_STOPS[2][1]); n(); } },
-      { txt: { ar: 'نزّل الركاب في موقف الكورنيش', en: 'Drop everyone at the corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus,
+      { txt: { ar: 'اركب ميكروباص من موقف الدقي [F]', en: 'Get in a microbus at the Dokki stand [F]' }, at: () => { const b = G.vehicles.find(v => v.type === 'microbus' && !v.ai); return b ? b.pos : WD.pos.station; }, r: 5, act: 'cond', check: () => P.vehicle && P.vehicle.type === 'microbus' },
+      { txt: { ar: 'شارع مراد: وقف للي بينادي «الإسعاف»', en: 'Murad St: stop for the riders shouting "Is3af"' }, at: BUS_STOPS[0][0], r: 10, act: 'stop', need: needBus, done(n) { board(5, BUS_STOPS[0][1]); n(); } },
+      { txt: { ar: 'شارع المريوطية: ركاب رايحين الجيزة', en: 'Mariouteya St: riders for Giza' }, at: BUS_STOPS[1][0], r: 10, act: 'stop', need: needBus, done(n) { board(4, BUS_STOPS[1][1]); n(); } },
+      { txt: { ar: 'شارع مطار إمبابة: ركاب رايحين التحرير', en: 'Imbaba Airport St: riders for Tahrir' }, at: BUS_STOPS[2][0], r: 10, act: 'stop', need: needBus, done(n) { board(5, BUS_STOPS[2][1]); n(); } },
+      { txt: { ar: 'نزّل الركاب في موقف كورنيش إمبابة', en: 'Drop everyone at the Imbaba corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus,
         done(next) { say(P.vehicle, line(['نزلني على جنب يا أسطى!', 'Drop me at the side, driver!']), 2.5); dialog([
           D('hamada', '١٤ راكب في ١٥ جنيه = ٢١٠. حلو! ١٢٠ بنزين وإيجار العربية… فاضل ٩٠. خدهم وادعيلي.', '14 riders at 15 = 210. Nice! 120 for fuel and car rent… that leaves 90. Take it, pray for me.', [
             { ar: 'ماشي يا أسطى، تسلم', en: 'Fine, thanks boss', fn() { earn(90); G.flags.tookCut = true; }, then: [D('hamada', 'ابن حلال. تعالى بكرة وردية تانية.', 'Good lad. Come back for another shift.')] },
@@ -294,11 +301,11 @@ const MIS = {
     ] },
 
   m3: { title: { ar: 'دليفري لـ Egypt', en: 'Delivery to Egypt' }, giver: 'fathy', req: ['m1'], timer: [1, 200],
-    intro: [D('fathy', 'طلب كشري لفيلا ١٧ جوه الكومباوند. الموتوسيكل هناك.', 'Koshary order for Villa 17 inside the compound. The scooter\'s right there.'),
+    intro: [D('fathy', 'طلب كشري لفيلا ١٧ في كومباوند في التجمع الخامس. أيوه من الدقي. أيوه يوصل سخن. الموتوسيكل هناك.', 'Koshary order for Villa 17, a compound in the Fifth Settlement. Yes, from Dokki. Yes, it has to arrive hot. The scooter\'s right there.'),
       D('fathy', 'ادخل من بوابة الخدمة، وإوعى البوابة الرئيسية: دي للملاك بس. والكشري يوصل سخن!', 'Use the service gate. Not the main gate, that\'s owners only. And deliver it hot!')],
     steps: [
       { txt: { ar: 'اركب الموتوسيكل [F]', en: 'Get on the scooter [F]' }, at: () => { const s = G.vehicles.find(v => v.type === 'scooter' && !v.ai); return s ? s.pos : WD.pos.koshary; }, r: 4, act: 'cond', check: () => !!P.vehicle },
-      { txt: { ar: 'روح بوابة الخدمة بتاعة الكومباوند', en: 'Ride to the compound\'s service gate' }, at: { x: 92, z: 150 }, r: 9, act: 'reach' },
+      { txt: { ar: 'خد الكوبري ولف على بوابة الخدمة في شارع التسعين الجنوبي', en: 'Cross the bridge and find the service gate on South 90th St' }, at: { x: 92, z: 150 }, r: 9, act: 'reach' },
       { txt: { ar: 'سلّم الطلب لفيلا ١٧ [E]', en: 'Deliver to Villa 17 [E]' }, at: () => WD.villa17.door, r: 4.5, act: 'e',
         done(next) { dialog([
           D('nour', 'OMG akhiran! Wait, da men Masr? So authentic.', 'OMG finally! Wait, is this from Masr? So authentic.'),
@@ -312,8 +319,8 @@ const MIS = {
     ] },
 
   m4: { title: { ar: 'الساحل الطيب والساحل الشرير', en: 'Good Sahel, Evil Sahel' }, giver: 'sayed', req: ['m3'],
-    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel! Umbrella for fifty, charcoal corn.'),
-      D('sayed', 'اللي ورا السور الأبيض ده؟ الساحل الشرير. بيقولوا الكوباية هناك بمرتبي.', 'Behind that white wall? Evil Sahel. They say one drink there costs my salary.'),
+    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel, the old North Coast! Umbrella for fifty, charcoal corn.'),
+      D('sayed', 'اللي ورا السور الأبيض ده؟ الساحل الشرير… سيدي عبد الرحمن. بيقولوا الكوباية هناك بمرتبي.', 'Behind that white wall? Evil Sahel. Sidi Abdel Rahman. They say one drink there costs my salary.'),
       D('sayed', 'عايز تدخل؟ يا ترفع عداد الـ Egypt بتاعك، يا تيجي بعربية فخمة… يا تعمل زي ما كنا بنعمل زمان: تمشي جنب المية. بس ماتقولش إني قلتلك.', 'Want in? Raise your Egypt meter, or show up in a fancy car… or do what we did back in the day: walk along the waterline. You didn\'t hear it from me.')],
     steps: [
       { txt: { ar: 'روح بوابة الساحل الشرير', en: 'Go to the Evil Sahel gate' }, at: { x: 280, z: -392 }, r: 10, act: 'reach' },
@@ -351,7 +358,7 @@ const MIS = {
 
   m6: { title: { ar: 'مصر ولا Egypt؟', en: 'Masr or Egypt?' }, giver: 'bridge', req: ['m2', 'm3', 'm4', 'm5'],
     steps: [
-      { txt: { ar: 'اقف في نص الكوبري [E]', en: 'Stand in the middle of the bridge [E]' }, at: 'bridge', r: 6, act: 'e', done(next) { dialog([
+      { txt: { ar: 'اقف في نص كوبري قصر النيل، بين الأسود [E]', en: 'Stand in the middle of Kasr El Nil Bridge, between the lions [E]' }, at: 'bridge', r: 6, act: 'e', done(next) { dialog([
         D('you', 'من فوق الكوبري، الناحيتين باينين.', 'From the bridge you can see both sides.'),
         D('you', 'على اليمين: أبراج إزاز وسور طويل ونخل متساوي. على الشمال: طوب أحمر وأطباق دش وغسيل منشور.', 'On one side: glass towers, a long wall, evenly spaced palms. On the other: red brick, satellite dishes, laundry lines.'),
         D('you', 'Egypt بتقول على مصر «authentic». ومصر بتقول على Egypt «مش من هنا».', 'Egypt calls Masr "authentic". Masr says Egypt "isn\'t from here".'),
@@ -403,7 +410,7 @@ function jobBus() {
   const st = [...BUS_STOPS].sort(() => Math.random() - .5).slice(0, 3), pay = G.flags.generous ? 210 : 90;
   const steps = [{ txt: { ar: 'اركب ميكروباص [F]', en: 'Get in a microbus [F]' }, at: () => { const b = G.vehicles.find(v => v.type === 'microbus' && !v.ai); return b ? b.pos : WD.pos.station; }, r: 5, act: 'cond', check: () => P.vehicle && P.vehicle.type === 'microbus' }];
   st.forEach(([p, sh]) => steps.push({ txt: { ar: 'وقف للركاب عند العلامة', en: 'Stop for riders at the marker' }, at: p, r: 10, act: 'stop', need: needBus, done(n) { board(RI(3, 6), sh); n(); } }));
-  steps.push({ txt: { ar: 'نزّل الركاب في موقف الكورنيش', en: 'Drop riders at the corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus, done(n) { earn(pay); n(); } });
+  steps.push({ txt: { ar: 'نزّل الركاب في موقف كورنيش إمبابة', en: 'Drop riders at the Imbaba corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus, done(n) { earn(pay); n(); } });
   startMission('job', { title: { ar: 'وردية ميكروباص', en: 'Microbus shift' }, job: true, timer: [1, 300], steps });
 }
 function jobDelivery() {
@@ -743,22 +750,57 @@ function gates(dt) {
 }
 
 // ---------- lighting / sky ----------
-let skyT = 0;
+const SHADOW_R = 70;
 const C = (h) => new THREE.Color(h);
-const SKY = { dayTop: C('#4f9bd8'), dayHzM: C('#e8d2ad'), dayHzE: C('#d4e9f6'), setTop: C('#3d4f8f'), setHz: C('#f2a05f'), nightTop: C('#060a18'), nightHz: C('#1a2240') };
+const SKY = { dayTop: C('#3f86cf'), dayHzM: C('#e9d3ab'), dayHzE: C('#cfe6f6'), setTop: C('#3a4a8a'), setHz: C('#f59a52'), nightTop: C('#04070f'), nightHz: C('#141c33'),
+  sunDay: C('#fff2dc'), sunSet: C('#ff9a4d'), moon: C('#9fb6ff'), hemiDay: C('#fdf3e3'), hemiNight: C('#2a3a66'), gndDay: C('#8f7756'), gndNight: C('#1a1712') };
+const _sd = new THREE.Vector3(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lighting() {
-  const t = G.dayT, el = Math.sin((t - 0.25) * Math.PI * 2), day = clamp(el * 2.6 + 0.25, 0, 1), dusk = clamp(1 - Math.abs(el) * 4, 0, 1);
-  const ex = clamp((P.pos.x + 40) / 160, 0, 1);
+  const t = G.dayT, el = Math.sin((t - 0.25) * Math.PI * 2), day = clamp(el * 2.6 + 0.25, 0, 1), dusk = clamp(1 - Math.abs(el) * 4, 0, 1), night = 1 - day;
+  const ex = clamp((cam.position.x + 40) / 160, 0, 1); // 0: Masr dust haze, 1: Egypt clear air
   const hzDay = SKY.dayHzM.clone().lerp(SKY.dayHzE, ex);
-  const top = SKY.nightTop.clone().lerp(SKY.dayTop, day).lerp(SKY.setTop, dusk * 0.6), hz = SKY.nightHz.clone().lerp(hzDay, day).lerp(SKY.setHz, dusk * 0.7);
-  scene.fog.color.copy(hz); scene.fog.near = lerp(55, 130, ex); scene.fog.far = lerp(430, 700, ex) * (0.6 + 0.4 * day);
-  if (G.time - skyT > 0.25) { skyT = G.time; const g = skyCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#' + top.getHexString()); gr.addColorStop(0.62, '#' + hz.getHexString()); gr.addColorStop(1, '#' + hz.getHexString()); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); skyTex.needsUpdate = true; }
-  const az = (t - 0.25) * Math.PI * 2;
-  sun.position.set(P.pos.x + Math.cos(az) * 120, Math.max(15, el * 160), P.pos.z + 60 + Math.sin(az) * 30); sun.target.position.set(P.pos.x, 0, P.pos.z);
-  sun.intensity = 0.15 + 0.85 * day; sun.color.setHSL(0.1, 0.6, lerp(0.75, 0.92, 1 - dusk));
-  hemi.intensity = 0.28 + 0.5 * day;
-  const night = 1 - day; for (const m of WD.mats) m.emissiveIntensity = night * 0.95; for (const m of WD.signs) m.emissiveIntensity = night * 0.45;
-  if (WD.lamps) WD.lamps.color.setRGB(lerp(0.45, 1, night), lerp(0.45, 0.85, night), lerp(0.45, 0.55, night));
+  const top = SKY.nightTop.clone().lerp(SKY.dayTop, day).lerp(SKY.setTop, dusk * 0.55), hz = SKY.nightHz.clone().lerp(hzDay, day).lerp(SKY.setHz, dusk * 0.75);
+  scene.fog.color.copy(hz); scene.fog.near = lerp(45, 130, ex); scene.fog.far = lerp(420, 760, ex) * (0.62 + 0.38 * day);
+  // sun path: rises in the east (+x), sets over the pyramids side
+  const az = (t - 0.25) * Math.PI * 2; _sd.set(Math.cos(az) * 0.75, el, 0.35 + Math.sin(az) * 0.2).normalize();
+  const U = RD.sky.material.uniforms; U.top.value.copy(top); U.hz.value.copy(hz); U.ground.value.copy(hz).multiplyScalar(0.8); U.sunDir.value.copy(_sd); U.night.value = night; U.haze.value = 1 - ex * 0.55;
+  U.sunCol.value.copy(SKY.sunDay).lerp(SKY.sunSet, dusk);
+  RD.sky.position.copy(cam.position);
+  // the directional light is the sun by day and a cool moon by night
+  const moonUp = el < -0.05, ld = moonUp ? _sd.clone().negate() : _sd.clone(); ld.y = Math.max(ld.y, 0.16); ld.normalize();
+  const snap = (2 * SHADOW_R) / sun.shadow.mapSize.x, tx = Math.round(P.pos.x / snap) * snap, tz = Math.round(P.pos.z / snap) * snap;
+  sun.target.position.set(tx, 0, tz); sun.position.set(tx + ld.x * 260, ld.y * 260, tz + ld.z * 260);
+  if (moonUp) { sun.color.copy(SKY.moon); sun.intensity = 0.55; }
+  else { sun.color.copy(SKY.sunDay).lerp(SKY.sunSet, dusk); sun.intensity = 0.3 + 3.1 * day; }
+  sun.shadow.intensity = moonUp ? 0.5 : 0.78 + 0.1 * ex;
+  hemi.color.copy(SKY.hemiNight).lerp(SKY.hemiDay, day).lerp(SKY.setHz, dusk * 0.25); hemi.groundColor.copy(SKY.gndNight).lerp(SKY.gndDay, day);
+  hemi.intensity = 0.95 + 0.85 * day;
+  // water
+  for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; }
+  // the city lights up as it gets properly dark (smoothstep on darkness, not a linear fade)
+  let dark = clamp(1 - day * 1.3, 0, 1); dark = dark * dark * (3 - 2 * dark);
+  for (const m of WD.mats) m.emissiveIntensity = dark * (m === MAT.shop ? 0.62 : 1.0);
+  for (const m of WD.signs) m.emissiveIntensity = dark * 0.55;
+  if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark));
+  if (RD.pools) RD.pools.material.opacity = dark * 0.3;
+  MAT.neon.color.setScalar(lerp(0.7, 3.2, dark));
+  lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2;
+  // grade: warm dusty Masr, clean saturated Egypt, cool nights
+  if (RD.grade) { const u = RD.grade.uniforms;
+    u.tint.value.set(lerp(1.05, 0.99, ex) * lerp(1, 0.92, night), 1.0, lerp(0.93, 1.03, ex) * lerp(1, 1.1, night)); u.sat.value = lerp(1.0, 1.16, ex) * lerp(1, 0.9, night); u.vig.value = 0.3 + 0.12 * night; }
+  if (RD.bloom) { RD.bloom.strength = lerp(0.3, 0.5, dark); RD.bloom.threshold = lerp(2.2, 0.95, dark); RD.bloom.radius = lerp(0.5, 0.35, dark); }
+  renderer.toneMappingExposure = lerp(1.0, 1.12, dark);
+}
+
+// ---------- where am I: nearest real street + district ----------
+function placeName(x, z) {
+  const A = L.lang === 'ar' ? 0 : 1, d = districtAt(x, z); let best = null, bd = 14;
+  const near = (tab, v, key) => { for (const k in tab) { const dd = Math.abs(+k - v); if (dd < bd) { bd = dd; best = tab[k]; } } };
+  if (z > WD.BEACH && x < -35) { near(STREETS.x, x); near(STREETS.z, z); }
+  else if (x > 35 && x < 100) { if (Math.abs(x - 50) < 12) best = STREETS.x[50]; for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
+  else if (x > -35 && x <= 35) { for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
+  else if (d[1].startsWith('Fifth')) { const sx = {}; for (const k of WD.CX) sx[k] = STREETS.x[k]; near(sx, x); near(STREETS.zE, z); }
+  return best && best[A] !== d[A] ? `${best[A]} · ${d[A]}` : d[A];
 }
 
 // ---------- HUD ----------
@@ -769,6 +811,7 @@ function hud(force) {
   const mins = Math.floor(G.dayT * 1440), hh = String(Math.floor(mins / 60)).padStart(2, '0'), mm = String(mins % 60).padStart(2, '0');
   $('clock').innerHTML = `${tr(STR.day)} ${num(G.day)} · <bdi dir="ltr">${L.lang === 'ar' ? num(+hh, 0).padStart(2, '٠') + ':' + num(+mm, 0).padStart(2, '٠') : hh + ':' + mm}</bdi>`;
   $('usd').textContent = `${tr(STR.usd)} ${num(G.usd, 2)}`;
+  const pl = placeName(P.pos.x, P.pos.z); if ($('place').textContent !== pl) $('place').textContent = pl;
   $('knob2').style.left = ((G.egypt + 100) / 2) + '%';
   $('identLbl').textContent = tr(IDENT[identIdx()][1]);
   $('hp').style.width = clamp(G.health, 0, 100) + '%';
@@ -828,8 +871,14 @@ function toggleMap(v) {
   g.font = `bold ${Math.round(S / 26)}px Lalezar, Cairo, sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)';
   const lab = (t, x, z, c = '#fff') => { g.fillStyle = c; g.strokeText(t, (x + 500) * k, (z + 500) * k); g.fillText(t, (x + 500) * k, (z + 500) * k); };
   const A = L.lang === 'ar';
-  lab(A ? 'مصر' : 'MASR', -240, 40, '#ffe7a8'); lab('EGYPT', 270, 80, '#e6f6ff'); lab(A ? 'النيل' : 'Nile', 0, 330, '#bdf');
-  lab(A ? 'الساحل الطيب' : 'Good Sahel', -240, -418, '#fff'); lab(A ? 'الساحل الشرير' : 'Evil Sahel', 280, -418, '#fff'); lab(A ? 'الكورنيش' : 'Corniche', 72, -200, '#fff');
+  g.save(); g.font = `${Math.round(S / 24)}px Lalezar, Cairo, sans-serif`; g.globalAlpha = 0.55; lab(A ? 'مصر' : 'MASR', -240, 140, '#ffe7a8'); lab('EGYPT', 270, -60, '#e6f6ff'); g.restore();
+  g.save(); g.font = `bold ${Math.round(S / 44)}px Cairo, sans-serif`;
+  for (const [x, z, n] of MAP_LABELS) lab(A ? n[0] : n[1], x, z, '#fff');
+  g.font = `600 ${Math.round(S / 62)}px Cairo, sans-serif`; g.lineWidth = 3;
+  for (const zz of [-140, 0, 210, 350]) lab(STREETS.z[zz][A ? 0 : 1], -300, zz - 9, '#ffe9b0');
+  for (const xx of [-190, -260]) { g.save(); g.translate((xx + 500) * k - 8, (-250 + 500) * k); g.rotate(-Math.PI / 2); g.strokeText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.fillStyle = '#ffe9b0'; g.fillText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.restore(); }
+  for (const bz of WD.BR) lab(STREETS.bridge[bz][A ? 0 : 1], 0, bz - 12, '#cfeaff');
+  g.restore();
   const used = [];
   for (const m of markerList()) {
     g.fillStyle = m.c; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc((m.x + 500) * k, (m.z + 500) * k, m.big ? 10 : 7, 0, 7); g.fill(); g.stroke();
@@ -877,10 +926,22 @@ function attract(dt) {
   for (const t2 of WD.water) t2.offset.x = (t2.offset.x + dt * 0.012) % 1;
 }
 
+// contact shadows for everything that moves
+const BL = [];
+function blobsUpdate() {
+  BL.length = 0;
+  for (const v of G.vehicles) if (v.g.visible) BL.push([v.pos.x, v.pos.z, v.yaw, v.d.w * 1.5, v.d.len * 1.25, v.pos.y]);
+  for (const p of G.peds) if (p.g.visible && p.state !== 'down') BL.push([p.pos.x, p.pos.z, 0, 1.1, 1.1, p.pos.y]);
+  for (const k in G.npcs) { const n = G.npcs[k]; if (n.g.visible) BL.push([n.pos.x, n.pos.z, 0, 1.1, 1.1, n.pos.y]); }
+  if (!P.vehicle) BL.push([P.pos.x, P.pos.z, 0, 1.15, 1.15, groundY(P.pos.x, P.pos.z)]);
+  updateBlobs(BL, P.pos.x, P.pos.z);
+}
+
 // ---------- main loop ----------
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, clock.getDelta());
+  clock.update(); const dt = Math.min(0.05, clock.getDelta());
+  updateBoats(dt, performance.now() / 1000);
   if (!G.started) { attract(dt); renderer.render(scene, cam); return; }
   if (!G.paused && !G.map) {
     playerUpdate(dt); worldUpdate(dt); missionUpdate(dt); cameraUpdate(dt); bubbles(dt);
@@ -890,9 +951,11 @@ function loop() {
     else { let i = 0; for (const id in MIS) { const m = MIS[id]; if (m.giver && missionAvailable(id) && i < MK.givers.length) { const p = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; placeMk(MK.givers[i++], p.x, p.z); } } }
     let j = 0; for (const k in SHOPS) { const p = WD.pos[k]; if (p && j < MK.shops.length && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) placeMk(MK.shops[j++], p.x, p.z, 0.6); }
     hud(); if (tick % 2 === 0) minimap();
+    blobsUpdate();
     if (tick % 1800 === 0) save();
   }
   renderer.render(scene, cam);
 }
 
-addEventListener('load', () => { try { init(); } catch (e) { console.error(e); $('loading').textContent = 'Error: ' + e.message; } });
+{ const boot = () => init().catch(e => { console.error(e); $('loading').textContent = 'Error: ' + e.message; });
+  if (document.readyState === 'complete') boot(); else addEventListener('load', boot); }

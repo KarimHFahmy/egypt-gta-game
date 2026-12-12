@@ -2,7 +2,28 @@
 const BOXG = new THREE.BoxGeometry(1, 1, 1);
 const WHEELG = new THREE.CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2);
 const MC = {};
-const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
+const mat = c => { let m = MC[c]; if (!m) { m = MC[c] = new THREE.MeshLambertMaterial({ color: c }); m.userData.plain = true; } return m; };
+// Merge the plain-coloured box parts of a group into one vertex-coloured mesh (one draw call instead of ~20).
+// Animated sub-groups (legs, arms, the donkey) are baked on their own; meshes in `keep` (wheels, sirens) and
+// emissive lights stay separate so they can still spin or glow.
+const BAKED_M = new THREE.MeshLambertMaterial({ vertexColors: true });
+function bake(g, keep = new Set()) {
+  const P = [], N = [], C = [];
+  for (const ch of g.children.slice()) {
+    if (ch.isGroup) { bake(ch, keep); continue; }
+    if (!ch.isMesh || keep.has(ch) || !ch.material.userData.plain) continue;
+    ch.updateMatrix();
+    const gg = ch.geometry.toNonIndexed().applyMatrix4(ch.matrix), p = gg.attributes.position.array, n = gg.attributes.normal.array, c = ch.material.color;
+    for (let i = 0; i < p.length; i++) { P.push(p[i]); N.push(n[i]); }
+    for (let i = 0; i < p.length / 3; i++) C.push(c.r, c.g, c.b);
+    gg.dispose(); g.remove(ch);
+  }
+  if (!P.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, BAKED_M); m.castShadow = true; g.add(m);
+}
 function part(g, c, w, h, d, x, y, z, o = {}) {
   const m = new THREE.Mesh(BOXG, o.mat || mat(c)); m.scale.set(w, h, d); m.position.set(x, y, z);
   if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz;
@@ -27,6 +48,7 @@ function makePerson(o = {}) {
   else for (const s of [-1, 1]) part(g, '#1a1410', 0.05, 0.05, 0.02, s * 0.08, 1.87, 0.175, { shadow: false });
   if (o.mustache) part(g, '#2b1d14', 0.17, 0.045, 0.03, 0, 1.75, 0.175, { shadow: false });
   if (o.bag) part(g, o.bag, 0.08, 0.3, 0.25, 0.36, 1.0, 0);
+  bake(g);
   return { g, legs, arms };
 }
 function masrLook() {
@@ -44,7 +66,7 @@ function egyptLook() {
 function seat(p) { p.legs.forEach(l => l.rotation.x = -1.45); p.arms.forEach(a => a.rotation.x = -1.0); }
 
 // ---------- vehicles (local forward = +z) ----------
-const glassM = new THREE.MeshLambertMaterial({ color: '#22303a' });
+const glassM = new THREE.MeshLambertMaterial({ color: '#22303a' }); glassM.userData.plain = true;
 const lightM = new THREE.MeshLambertMaterial({ color: '#fff6c8', emissive: '#fff2b0', emissiveIntensity: 0.3 });
 const tailM = new THREE.MeshLambertMaterial({ color: '#b01010', emissive: '#ff2020', emissiveIntensity: 0.4 });
 function lights(g, w, y, zf, zb) { for (const s of [-1, 1]) { part(g, 0, 0.3, 0.18, 0.06, s * w, y, zf, { mat: lightM, shadow: false }); part(g, 0, 0.26, 0.14, 0.06, s * w, y, zb, { mat: tailM, shadow: false }); } }
@@ -117,6 +139,7 @@ class Vehicle {
   constructor(scene, type, x, z, yaw, o = {}) {
     this.type = type; this.d = VDEF[type]; this.g = new THREE.Group(); this.g.rotation.order = 'YXZ';
     Object.assign(this, this.d.build(this.g, o));
+    bake(this.g, new Set([...this.wheels, ...(this.siren || [])]));
     this.pos = V3(x, groundY(x, z), z); this.yaw = yaw; this.speed = 0; this.ai = null; this.driver = null; this.stun = 0; this.honkT = 0; this.wait = 0; this.ghost = 0;
     this.cr = (this.d.len / 2 + this.d.w / 2) / 2;
     scene.add(this.g); this.sync(0);
