@@ -54,7 +54,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 #mTitle{font-family:Lalezar,Cairo;font-size:20px;color:var(--sand);line-height:1.1}
 #mText{font-weight:600;font-size:15px}#mText.warn{color:#ff8a80}
 #mTimer{font-weight:800;color:#ffd27a;font-size:14px}
-#meter{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(380px,40vw);text-align:center}
+#meter{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(380px,40vw);text-align:center}
 #meter .q{font-size:13px;font-weight:800;text-shadow:0 1px 3px #000}
 .bar{position:relative;height:14px;border-radius:999px;background:linear-gradient(90deg,#c8452c,#f2c14e 45%,#e8eef2 55%,#5fb6ff);box-shadow:0 2px 0 rgba(0,0,0,.4)}
 #knob2{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;transform:translate(-50%,-50%);transition:left .4s}
@@ -119,7 +119,53 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 #tbtns{position:absolute;right:16px;bottom:60px;display:grid;grid-template-columns:repeat(2,64px);gap:10px;pointer-events:auto}
 #tbtns button{width:64px;height:64px;border-radius:50%;background:rgba(20,15,10,.6);border:2px solid rgba(255,255,255,.35);font-weight:800;font-size:14px;padding:0;touch-action:none}
 #tbtns .w{background:rgba(242,193,78,.85);color:#111}
-@media(max-width:700px){#meter{top:auto;bottom:292px;width:min(300px,64vw)}#meter .q{display:none}#mmWrap,#mm{width:130px;height:130px}.tr-btns{top:146px}.tl{width:calc(100vw - 170px)}#money{font-size:26px}#spd{font-size:40px}#speedo{bottom:210px}}
+@media(max-width:700px){#mmWrap,#mm{width:130px;height:130px}.tr-btns{top:146px}.tl{width:calc(100vw - 170px)}#money{font-size:26px}#spd{font-size:40px}#speedo{bottom:210px}}
+/* ---------- phones and narrow windows: nothing in the middle of the screen ---------- */
+/* the identity meter becomes a compact strip in the top-left stack */
+.compact #meter{position:relative;top:auto;left:auto;transform:none;width:100%;max-width:280px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:8px;row-gap:1px;background:var(--panel);padding:5px 10px 4px;border-radius:12px}
+.compact #meter .q{display:none}
+.compact #meter .ends{display:contents;font-size:15px}
+.compact #meter .ends span:first-child{grid-column:1;grid-row:1}.compact #meter .ends span:last-child{grid-column:3;grid-row:1}
+.compact #meter .bar{grid-column:2;grid-row:1;height:9px}
+.compact #knob2{width:15px;height:15px;border-width:2px}
+.compact #identLbl{grid-column:1/4;grid-row:2;font-size:11px;line-height:1.3}
+.compact .meterpop{top:-4px;font-size:20px}
+.compact #mTitle{font-size:17px}.compact #mText{font-size:13px}.compact #mission{padding:7px 11px}
+.compact #hpWrap{width:120px}
+/* portrait phone: speed sits above the joystick, prompts above the buttons */
+.touch #speedo{right:auto;left:22px;bottom:204px;text-align:left}
+.touch #prompt{bottom:290px}
+/* landscape phone: a short screen, so everything gets smaller and the buttons go in a 3×2 block */
+@media (max-height:500px){
+  .touch .tl{width:min(280px,calc(100vw - 420px));gap:4px;top:10px}
+  .touch #money{font-size:22px}
+  .touch #identLbl{font-size:10px;line-height:1.2}
+  .touch #mTitle{font-size:14px}.touch #mText{font-size:12px}.touch #mission{padding:5px 9px}
+  .touch #mmWrap,.touch #mm{width:108px;height:108px}
+  .touch #place{top:110px;width:200px;font-size:11px}
+  .touch .tr-btns{top:12px;right:128px}
+  .touch #joy{width:100px;height:100px;bottom:40px}
+  .touch #knob{width:42px;height:42px;margin:-21px}
+  .touch #tbtns{grid-template-columns:repeat(3,54px);bottom:44px;gap:8px}
+  .touch #tbtns button{width:54px;height:54px;font-size:13px}
+  .touch #speedo{left:auto;right:206px;bottom:44px;text-align:right}
+  .touch #spd{font-size:34px}
+  .touch #prompt{bottom:124px}
+  .touch #ticker{height:28px;font-size:13px}.touch #ticker b{font-size:15px}
+}
+/* small phones (iPhone SE and similar): smaller minimap so the left column gets room */
+@media (max-width:360px){
+  .touch #mmWrap,.touch #mm{width:104px;height:104px}
+  .touch .tr-btns{top:116px}
+  .touch #place{top:166px;width:170px;font-size:11px}
+  .touch .tl{width:calc(100vw - 128px)}
+  .touch #money{font-size:22px}
+  .touch #tbtns{grid-template-columns:repeat(2,56px)}
+  .touch #tbtns button{width:56px;height:56px;font-size:13px}
+  .touch #joy{width:112px;height:112px}
+  .touch #speedo{bottom:184px}
+  .touch #prompt{bottom:258px}
+}
 @media (prefers-reduced-motion:reduce){#tickerIn{animation:none;padding:0 12px}#banner.show{animation-duration:.01s}}
 </style>
 </head>
@@ -148,13 +194,13 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
   <div class="tl">
     <div id="moneyBox"><span id="money" class="big"></span><span id="usd"></span></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="clock"></span><div id="hpWrap"><div id="hp"></div></div><div id="heat"></div></div>
+    <div id="meter">
+      <div class="q" data-t="meterQ"></div>
+      <div class="ends" dir="ltr"><span data-t="zoneMasr">مصر</span><span data-t="zoneEgypt">Egypt</span></div>
+      <div class="bar" dir="ltr"><div id="knob2"></div></div>
+      <div id="identLbl"></div>
+    </div>
     <div id="mission" hidden><div id="mTitle"></div><div id="mText"></div><div id="mTimer"></div></div>
-  </div>
-  <div id="meter">
-    <div class="q" data-t="meterQ"></div>
-    <div class="ends" dir="ltr"><span data-t="zoneMasr">مصر</span><span data-t="zoneEgypt">Egypt</span></div>
-    <div class="bar" dir="ltr"><div id="knob2"></div></div>
-    <div id="identLbl"></div>
   </div>
   <div id="mmWrap"><canvas id="mm" width="360" height="360"></canvas><div id="place"></div></div>
   <div class="tr-btns"><button id="btnLang" data-t="lang"></button><button id="btnPause" aria-label="pause">II</button></div>

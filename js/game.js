@@ -213,10 +213,14 @@ function startGame(lang, cont) {
   L.lang = lang; AU.init(); applyLang();
   if (cont) { const s = loadSave(); if (s) Object.assign(G, { money: s.money, egypt: s.egypt, day: s.day, dayT: s.dayT, priceIdx: s.priceIdx, usd: s.usd, done: s.done, flags: s.flags, stats: s.stats }); }
   $('start').hidden = true; $('hud').hidden = false; G.started = true; setPause(false);
-  if (matchMedia('(pointer:coarse)').matches) $('touch').hidden = false;
+  if (matchMedia('(pointer:coarse)').matches) { $('touch').hidden = false; document.body.classList.add('touch'); }
+  layoutMode();
   if (!G.done.includes('m1')) { startMission('m1'); const touch = matchMedia('(pointer:coarse)').matches; setTimeout(() => toast(touch ? (L.lang === 'ar' ? 'اتحرك بالدايرة، ولف الكاميرا بصباعك' : 'Move with the stick, drag the screen to look') : (L.lang === 'ar' ? 'امشي بـ WASD، ولف الكاميرا بالماوس' : 'Walk with WASD, look around with the mouse'), 4), 600); }
   else toast(tr(STR.title), 2);
 }
+// phones and narrow windows get the compact HUD (meter in the top-left stack, nothing mid-screen)
+function layoutMode() { document.body.classList.toggle('compact', document.body.classList.contains('touch') || innerWidth <= 700); }
+addEventListener('resize', () => layoutMode());
 function setPause(v) {
   G.paused = v; $('pause').hidden = !v || !G.started;
   if (v && document.pointerLockElement) document.exitPointerLock();
