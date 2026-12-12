@@ -179,6 +179,7 @@ function bindInput() {
   $('btnAr').onclick = () => startGame('ar', false); $('btnEn').onclick = () => startGame('en', false); $('btnCont').onclick = () => startGame(L.lang, true);
   $('pResume').onclick = () => setPause(false); $('pLang').onclick = () => toggleLang();
   $('pSound').onclick = () => { AU.setOn(!AU.on); applyLang(); };
+  $('pShake').onclick = () => { SHAKE.on = !SHAKE.on; try { localStorage.setItem('masr-egypt-shake', SHAKE.on ? 'on' : 'off'); } catch (e) {} applyLang(); };
   $('pGfx').onclick = () => { RD.high = !RD.high; try { localStorage.setItem('masr-egypt-gfx', RD.high ? 'high' : 'fast'); } catch (e) {} applyQuality(renderer); applyLang(); };
   $('pRestart').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); };
   $('btnPause').onclick = () => setPause(!G.paused); $('btnLang').onclick = () => toggleLang();
@@ -227,13 +228,29 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(STR[e.dataset.t]));
   $('ctrlList').innerHTML = $('ctrlList2').innerHTML = STR.ctrl[L.lang].map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('');
   $('pSound').textContent = tr(STR.sound) + ': ' + tr(AU.on ? STR.on : STR.off);
+  $('pShake').textContent = tr(STR.shake) + ': ' + tr(SHAKE.on ? STR.on : STR.off);
   $('pGfx').textContent = tr(STR.gfx) + ': ' + tr(RD.high ? STR.gfxHigh : STR.gfxFast);
   $('touchF').textContent = tr(STR.touchF); $('touchE').textContent = tr(STR.touchE); $('touchH').textContent = tr(STR.touchH); $('touchJ').textContent = tr(STR.touchJ);
   document.title = tr(STR.title);
   newsTicker(); hud(true);
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ money: G.money, egypt: G.egypt, day: G.day, dayT: G.dayT, priceIdx: G.priceIdx, usd: G.usd, done: G.done, flags: G.flags, stats: G.stats })); } catch (e) {} }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.done ? s : null; } catch (e) { return null; } }
+// Saves are plain data with a version stamp; older saves are migrated on load, newer or broken ones refused.
+const SAVE_VER = 2;
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VER, money: G.money, egypt: G.egypt, day: G.day, dayT: G.dayT, priceIdx: G.priceIdx, usd: G.usd, done: G.done, flags: G.flags, stats: G.stats })); } catch (e) {} }
+function loadSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || typeof s !== 'object' || !Array.isArray(s.done) || (s.v || 1) > SAVE_VER) return null;
+    if ((s.v || 1) < 2) { // v1 → v2: story flags for the payoffs, stat defaults
+      s.flags = s.flags && typeof s.flags === 'object' ? s.flags : {};
+      if (s.flags.covered && !s.flags.coverIdx) s.flags.coverIdx = 1;
+      s.v = 2;
+    }
+    s.stats = Object.assign({ asked: 0, sayes: 0, hits: 0, earned: 0 }, s.stats);
+    for (const k of ['money', 'egypt', 'day', 'dayT', 'priceIdx', 'usd']) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
+    return s;
+  } catch (e) { return null; }
+}
 
 // ---------- money / identity ----------
 function earn(n, why) { G.money += n; G.stats.earned += n; popMoney('+' + egp(n), '#7CFC9A'); AU.cash(); }
@@ -246,8 +263,8 @@ function buy(key, free) {
   if (!free && p) spend(p);
   if (key === 'sales') { const v = price(45e6); toast(L.lang === 'ar' ? `الفيلا بـ ${egp(v)} — القسط ${egp(v * 0.95 / 144)} في الشهر` : `Villa: ${egp(v)}. Monthly: ${egp(v * 0.95 / 144)}`, 4); }
   G.health = clamp(G.health + s.hp, 1, 100); shift(s.eg);
-  const n = G.npcs[{ ahwa: 'salah', koshary: 'fathy', corn: 'sayed' }[key]];
-  say(n || P, line(mpick(s.say)), 3);
+  const who = { ahwa: 'salah', koshary: 'fathy', corn: 'sayed' }[key], n = G.npcs[who], ctx = !free && who && talkLine(who);
+  say(n || P, line(ctx || mpick(s.say)), ctx ? 4.5 : 3);
   return true;
 }
 
@@ -322,7 +339,7 @@ const MIS = {
             { ar: 'شكرًا، أنا عندي شغلي', en: 'Thanks, I have my own work', fn() { G.flags.declined = true; shift(-5); }, then: [D('nour', 'Okay, so random. Bye!', 'Okay, so random. Bye!')] },
           ]),
         ], () => { earn(45); next(); }); } },
-    ], end() { toast(L.lang === 'ar' ? 'الساحل فتح! اطلع على الطريق الصحراوي (آخر الطريق الدائري شمال) أو خد أتوبيس الساحل من موقف الدقي' : 'The Sahel is open! Take the Desert Road (the Ring Road, heading north) or the Sahel bus from the Dokki station', 5.5); } },
+    ], end() { toast(L.lang === 'ar' ? 'عم سيد بتاع الدرة مستنيك في العجمي. اطلع الطريق الصحراوي (الطريق الدائري شمال) أو خد أتوبيس الساحل من موقف الدقي' : 'Sayed the corn seller is waiting for you in Agami. Take the Desert Road (the Ring Road, heading north) or the Sahel bus from the Dokki stand', 5.5); } },
 
   m4: { title: { ar: 'الساحل الطيب والساحل الشرير', en: 'Good Sahel, Evil Sahel' }, giver: 'sayed', req: ['m3'],
     intro: [D('sayed', 'أهلًا بيك في الساحل الطيب: العجمي، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel: Agami, the old North Coast! Umbrella for fifty, charcoal corn.'),
@@ -345,14 +362,14 @@ const MIS = {
     ] },
 
   m5: { title: { ar: 'الجمعية', en: 'The Gam\'eya' }, giver: 'omhassan', req: ['m1'],
-    intro: [D('omhassan', 'يا ابني، الجمعية الشهر ده دورك! لِم الفلوس من أبو سمير المكوجي، ومدام سهير، والحاج رضا.', 'Son, this month\'s gam\'eya payout is yours! Collect from Abu Samir the ironer, Madame Soheir, and Hajj Reda.'),
+    intro: [D('omhassan', 'يا ابني، الجمعية الشهر ده دورك: ١٢٠٠ جنيه! الكل دفع غير تلاتة: أبو سمير المكوجي، ومدام سهير، والحاج رضا. لِم من كل واحد ٢٠٠.', 'Son, this month\'s gam\'eya payout is yours: 1,200 pounds! Everyone\'s paid except three: Abu Samir the ironer, Madame Soheir and Hajj Reda. Collect 200 from each.'),
       D('omhassan', 'الجمعية دي أضمن من أي بنك. محدش بيهرب… غير الحاج رضا ساعات.', 'This gam\'eya is safer than any bank. Nobody runs off… except Hajj Reda, sometimes.')],
     steps: [
       { txt: { ar: 'خد قسط أبو سمير المكوجي [E]', en: 'Collect from Abu Samir [E]' }, at: 'abusamir', r: 3.5, act: 'e', done(n) { dialog([D('abusamir', 'خد يا سيدي ٢٠٠. وقول لأم حسن إني دفعت قبل الحاج رضا!', 'Here\'s 200. Tell Om Hassan I paid before Hajj Reda!')], n); } },
       { txt: { ar: 'خد قسط مدام سهير [E]', en: 'Collect from Madame Soheir [E]' }, at: 'soheir', r: 3.5, act: 'e', done(n) { dialog([D('soheir', 'خد الـ٢٠٠… بس ماتقولش لجوزي إني في جمعية.', 'Take the 200… just don\'t tell my husband I\'m in a gam\'eya.')], n); } },
       { txt: { ar: 'خد قسط الحاج رضا [E]', en: 'Collect from Hajj Reda [E]' }, at: 'reda', r: 3.5, act: 'e', done(n) { dialog([
         D('reda', 'معايا ١٥٠ بس يا ابني… والباقي أول الشهر، وحياة النبي.', 'I only have 150, son… the rest on the 1st, I swear.', [
-          { ar: 'ولا يهمك، أنا هكمّل الخمسين', en: 'Don\'t worry, I\'ll cover the 50', fn() { G.flags.covered = true; }, then: [D('reda', 'ربنا يجبر بخاطرك. هرجعهم… أول الشهر.', 'God bless you. I\'ll pay you back… on the 1st.')] },
+          { ar: 'ولا يهمك، أنا هكمّل الخمسين', en: 'Don\'t worry, I\'ll cover the 50', fn() { G.flags.covered = true; G.flags.coverIdx = G.priceIdx; }, then: [D('reda', 'ربنا يجبر بخاطرك. هرجعهم… أول الشهر.', 'God bless you. I\'ll pay you back… on the 1st.')] },
           { ar: 'هقول لأم حسن الحقيقة', en: 'I\'ll tell Om Hassan the truth', fn() { G.flags.truth = true; }, then: [D('reda', 'يا نهار أبيض… ماشي، قولها. بس قولها بالراحة.', 'Oh no… fine, tell her. Gently.')] },
         ])], n); } },
       { txt: { ar: 'ارجع لأم حسن [E]', en: 'Back to Om Hassan [E]' }, at: 'omhassan', r: 3.5, act: 'e', done(n) {
@@ -377,6 +394,61 @@ const MIS = {
       ], () => { next(); setTimeout(showEnding, 400); }); } },
     ] },
 };
+// What the named characters say once a mission is behind you. Each entry is gated on story
+// state, most specific first; a fresh line is said once, then the top match repeats.
+const TALK = {
+  salah: [
+    [() => G.flags.staff, 'سمعت إنك بقيت سواق في Egypt. الشاي هنا لسه بيستناك.', 'Heard you drive in Egypt now. The tea here still waits for you.'],
+    [() => G.flags.declined, 'فتحي قالي إنك رفضت شغل الكومباوند. جدع.', 'Fathy told me you turned down the compound job. Good man.'],
+    [() => G.done.includes('m4'), 'رحت الساحل؟ آخر مرة رحت العجمي كانت سنة ٩٠. البحر كان ببلاش برضه.', 'You went to the Sahel? I last went to Agami in 1990. The sea was free then too.'],
+  ],
+  fathy: [
+    [() => G.flags.staff, 'هتشتغل عند الناس دي؟ ماشي… بس الكشري هناك مش هيبقى زي ده.', 'Working for those people now? Fine… but the koshary over there won\'t be like this.'],
+    [() => G.done.includes('m3'), 'نور طلبت تاني. كتبت ريفيو: «authentic، ٤ نجوم». النجمة الخامسة راحت فين؟', 'Nour ordered again. Review: "authentic, 4 stars". Where did the fifth star go?'],
+  ],
+  sayed: [
+    [() => G.flags.yasAgami, 'صحابك بتوع الساحل التاني جم! أكلوا تلات كيزان وصوروا عشرين ستوري.', 'Your friends from the other Sahel came! Three cobs eaten, twenty stories posted.'],
+    [() => G.flags.stayed, 'رجعت من هناك؟ شكلك نسيت طعم الدرة.', 'Back from over there? Looks like you forgot what corn tastes like.'],
+  ],
+  hamada: [
+    [() => G.flags.generous, 'الوردية كلها ليك يا ابن الأصول. يلا على الموقف.', 'The whole shift\'s yours, good lad. Off you go.'],
+    [() => G.flags.tookCut, 'البنزين غلي تاني… بس الاتفاق اتفاق.', 'Fuel went up again… but a deal\'s a deal.'],
+  ],
+  omhassan: [
+    [() => G.flags.truth, 'الحاج رضا بقى بيلف من الشارع التاني عشان مايعديش من قدامي.', 'Hajj Reda takes the long way round now so he doesn\'t pass my door.'],
+    [() => G.done.includes('m5'), 'الجمعية الجاية تبدأ أول الشهر. حطيت اسمك الأول.', 'The next gam\'eya starts on the 1st. I put your name first.'],
+  ],
+  reda: [
+    [() => G.flags.repaid, 'قلتلك هرجعهم. كلمتي ماتغيرتش… الجنيه هو اللي اتغير.', 'Told you I\'d pay. My word didn\'t change. The pound did.'],
+    [() => G.flags.covered, 'الخمسين؟ أول الشهر، وحياة النبي.', 'The fifty? On the 1st, I swear.'],
+    [() => G.flags.truth, 'أم حسن سمّعت الشارع كله. ماكانش لازم تقولها… بس عندك حق.', 'Om Hassan told the whole street. You didn\'t have to tell her… but fair enough.'],
+  ],
+  abusamir: [[() => G.done.includes('m5'), 'قلت لأم حسن إني دفعت قبل الحاج رضا؟ دي حاجة مهمة عندي.', 'Did you tell Om Hassan I paid before Hajj Reda? It matters to me.']],
+  soheir: [[() => G.done.includes('m5'), 'ماقولتش لجوزي، صح؟', 'You didn\'t tell my husband, right?']],
+  nour: [
+    [() => G.flags.staff, 'Yalla, we\'re late for padel. W khaly el AC sha3\'al, please.', 'Come on, we\'re late for padel. And keep the AC on, please.'],
+    [() => G.flags.declined, 'Oh, it\'s you. Still in Masr? Cute.', 'Oh, it\'s you. Still in Masr? Cute.'],
+  ],
+  yasmine: [
+    [() => G.flags.yasAgami, 'OMG el dora di literally better than sushi. Don\'t tell anyone.', 'OMG, this corn is literally better than sushi. Don\'t tell anyone.'],
+    [() => G.flags.invited, 'Corn soon, right? I already told everyone we\'re going.', 'Corn soon, right? I already told everyone we\'re going.'],
+    [() => G.flags.stayed, 'You\'re literally one of us now. Same time next week?', 'You\'re literally one of us now. Same time next week?'],
+  ],
+};
+const HEARD = new Set();
+function talkLine(k) {
+  const ls = (TALK[k] || []).filter(t => t[0]()); if (!ls.length) return null;
+  const t = ls.find(t => !HEARD.has(t[1])) || ls[0]; HEARD.add(t[1]); return [t[1], t[2]];
+}
+const hasTalk = k => (TALK[k] || []).some(t => t[0]());
+// Story state that changes the world, rebuilt from flags (so it also works after loading a save)
+function storyTick() {
+  const f = G.flags, y = G.npcs.yasmine, c = WD.pos.corn;
+  if (!y) return;
+  // Yasmine keeps her promise and turns up at Sayed's corn cart, once you're not watching
+  if (f.invited && G.done.includes('m4') && !f.yasAgami && Math.hypot(P.pos.x - y.pos.x, P.pos.z - y.pos.z) > 120 && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) > 120) f.yasAgami = true;
+  if (f.yasAgami && !storyTick.placed) { const x = c.x - 5.6, z = c.z + 1.8; y.pos.set(x, groundY(x, z), z); y.yaw = Math.PI / 2; y.update(0); storyTick.placed = true; }
+}
 function missionAvailable(id) { const m = MIS[id]; return !G.done.includes(id) && m.req.every(r => G.done.includes(r)) && !(MS.cur && MS.cur.id === id); }
 function startMission(id, def) {
   const m = def || MIS[id];
@@ -413,6 +485,7 @@ function missionUpdate(dt) {
 function finishStep(s) { if (s.done) { MS.busy = true; s.done(() => nextStep()); } else nextStep(); }
 // repeatable jobs
 function jobBus() {
+  const hl = talkLine('hamada'); if (hl) say(G.npcs.hamada, line(hl), 3.5);
   const st = [...BUS_STOPS].sort(() => Math.random() - .5).slice(0, 3), pay = G.flags.generous ? 210 : 90;
   const steps = [{ txt: { ar: 'اركب ميكروباص [F]', en: 'Get in a microbus [F]' }, at: () => { const b = G.vehicles.find(v => v.type === 'microbus' && !v.ai); return b ? b.pos : WD.pos.station; }, r: 5, act: 'cond', check: () => P.vehicle && P.vehicle.type === 'microbus' }];
   st.forEach(([p, sh]) => steps.push({ txt: { ar: 'وقف للركاب عند العلامة', en: 'Stop for riders at the marker' }, at: p, r: 10, act: 'stop', need: needBus, done(n) { board(RI(3, 6), sh); n(); } }));
@@ -438,6 +511,7 @@ function candidates() {
     const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← العجمي' : 'Sahel bus → Agami') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
   }
   if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
+  if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
   return out;
 }
 function interact() { const c = candidates()[0]; if (c) c.fn(); }
@@ -445,7 +519,7 @@ function interact() { const c = candidates()[0]; if (c) c.fn(); }
 function takeBus(to, p) {
   if (G.money < p) { toast(L.lang === 'ar' ? 'الفلوس مش مكفية' : 'Not enough money', 2.5, 'bad'); return; }
   spend(p); const d = WD.pos[to]; P.pos.set(d.x, groundY(d.x, d.z) + 0.15, d.z); P.yaw = camYaw = to === 'busSahel' ? Math.PI : 0;
-  G.dayT = (G.dayT + 0.12) % 1; if (G.dayT < 0.12) G.day++;
+  G.dayT += 0.12; if (G.dayT >= 1) { G.dayT -= 1; newDay(); }
   for (const v of G.vehicles) if (v.ai) placeAI(v, false);
   for (const q of G.peds) relocatePed(q, true);
   EXs = hazeAt(d.x, d.z);
@@ -682,7 +756,8 @@ function cameraUpdate(dt) {
   if (want.y < groundY(want.x, want.z) + 0.4) want.y = groundY(want.x, want.z) + 0.4;
   camPos.lerp(want, 1 - Math.exp(-dt * (v ? 7 : 12))); camTgt.lerp(tgt, 1 - Math.exp(-dt * 14));
   cam.position.copy(camPos);
-  if (G.shake > 0) { cam.position.x += MR(-1, 1) * G.shake; cam.position.y += MR(-1, 1) * G.shake; G.shake = Math.max(0, G.shake - dt * 2.2); }
+  // trauma-style shake: squared so small bumps barely register, smooth sines instead of per-frame noise
+  if (G.shake > 0) { const k = SHAKE.on ? G.shake * G.shake * 1.7 : 0, t = G.time * 30; cam.position.x += Math.sin(t * 1.7) * k; cam.position.y += Math.sin(t * 2.3 + 1) * k * 0.7; cam.position.z += Math.sin(t * 1.1 + 2) * k * 0.5; G.shake = Math.max(0, G.shake - dt * 1.6); }
   cam.lookAt(camTgt);
   const f = (cam.aspect < 1 ? 74 : 62) + (v ? clamp(Math.abs(v.speed) / v.d.max, 0, 1) * 12 : 0); if (Math.abs(cam.fov - f) > 0.1) { cam.fov = lerp(cam.fov, f, dt * 3); cam.updateProjectionMatrix(); }
 }
@@ -699,12 +774,21 @@ function dust(p, n) {
 function puffs(dt) { for (const s of PUFF) { if (s.t <= 0) continue; s.t -= dt * 1.2; s.sp.position.addScaledVector(s.v, dt); const k = 1 - s.t; s.sp.scale.setScalar(0.8 + k * 3); s.sp.material.opacity = Math.max(0, s.t) * 0.5; if (s.t <= 0) s.sp.visible = false; } }
 
 // ---------- world update ----------
+function newDay() {
+  G.day++; const p = MR(0.03, 0.08); G.priceIdx *= 1 + p; G.usd += MR(0.2, 1.4);
+  toast(fmt(INFL_MSG, { p: num(Math.round(p * 100)) }), 4.5, 'bad'); newsTicker();
+  // Hajj Reda's "on the 1st": he does pay… in pounds that buy less
+  const f = G.flags;
+  if (f.covered && !f.repaid) { f.repaid = true; f.repaidLost = Math.max(1, Math.round((1 - (f.coverIdx || 1) / G.priceIdx) * 100)); setTimeout(() => { earn(50); toast(fmt(REDA_PAID, { p: num(f.repaidLost) }), 5.5, 'good'); save(); }, 5000); }
+  save();
+}
 let tick = 0, chatT = 3, frameN = 0;
+const SHAKE = { on: (() => { try { return localStorage.getItem('masr-egypt-shake') !== 'off'; } catch (e) { return true; } })() };
 function worldUpdate(dt) {
   G.time += dt; tick++;
   // day / inflation
   G.dayT += dt / DAY_LEN;
-  if (G.dayT >= 1) { G.dayT -= 1; G.day++; const p = MR(0.03, 0.08); G.priceIdx *= 1 + p; G.usd += MR(0.2, 1.4); toast(fmt(INFL_MSG, { p: num(Math.round(p * 100)) }), 4.5, 'bad'); newsTicker(); save(); }
+  if (G.dayT >= 1) { G.dayT -= 1; newDay(); }
   lighting();
   for (const t of WD.water) t.offset.x = (t.offset.x + dt * 0.012) % 1;
   // traffic
@@ -937,7 +1021,8 @@ function showEnding() {
   else if (f.tookCut) extra.push(['حمادة لسه بياخد ١٢٠ من كل ٢١٠. البنزين غلي تاني.', 'Hamada still takes 120 of every 210. Fuel went up again.']);
   if (f.staff) extra.push(['بقيت سواق نور. هي لسه مش عارفة مصر فين، بس بتقول عليك «so sweet».', 'You drive for Nour now. She still can\'t find Masr on a map, but says you\'re "so sweet".']);
   if (f.declined) extra.push(['رفضت شغل السواق. عم صلاح قال: «الكرامة مابتتشربش، بس بتخليك تنام».', 'You turned down the driver job. Uncle Salah said: "You can\'t drink dignity, but it lets you sleep."']);
-  if (f.covered) extra.push(['الحاج رضا لسه عليه خمسين ليك. هيدفعهم «أول الشهر».', 'Hajj Reda still owes you 50. He\'ll pay "on the 1st".']);
+  if (f.repaid) extra.push([`الحاج رضا رجّع الخمسين فعلًا… بعد ما الأسعار زادت ${num(f.repaidLost)}٪. كلمته ماتغيرتش، الجنيه هو اللي اتغير.`, `Hajj Reda did pay back the 50, after prices rose ${f.repaidLost}%. His word held. The pound didn't.`]);
+  else if (f.covered) extra.push(['الحاج رضا لسه عليه خمسين ليك. هيدفعهم «أول الشهر».', 'Hajj Reda still owes you 50. He\'ll pay "on the 1st".']);
   if (f.truth) extra.push(['أم حسن عملت للحاج رضا محاضرة سمعها الشارع كله.', 'Om Hassan lectured Hajj Reda so loudly the whole street heard.']);
   if (f.invited) extra.push(['ياسمين وصحابها جم الساحل الطيب وأكلوا درة. نزلوا ستوري: «so authentic».', 'Yasmine and friends came to Good Sahel for corn. Their story caption: "so authentic".']);
   if (f.stayed) extra.push(['فضلت في الحفلة. التذكرة كانت بمرتب ٣ شهور… بس الأغاني كانت حلوة.', 'You stayed at the party. The ticket cost three months\' pay… but the music was good.']);
@@ -986,6 +1071,7 @@ function loop() {
     hud(); if (tick % 2 === 0) minimap();
     blobsUpdate();
     if (tick % 1800 === 0) save();
+    if (tick % 30 === 0) storyTick();
   }
   farTraffic(G.vehicles, cam.position.x, cam.position.z, P && P.vehicle);
   if (frameN++ % 8 === 0) { const cf = scene.fog.far + 40; updateParked(cam.position.x, cam.position.z, cf); distanceCull(cam.position.x, cam.position.z, cf); }

@@ -14,11 +14,24 @@ runs north out of Giza and becomes the Cairo–Alexandria Desert Road:
 - the toll plaza, chalet billboards, the Wadi El Natrun rest stop and pivot farms line the way;
 - it reaches the coast at the western edge of Alexandria, with the Nile Delta's fields to the east;
 - from there the International Coastal Road runs west, first past Agami's old chalets and free public
-  beach ("Good Sahel"), then to the walled resort and chalets of Sidi Abdel Rahman ("Evil Sahel"),
+  beach ("Good Sahel"), past El Alamein, then to the walled resort and chalets of Sidi Abdel Rahman ("Evil Sahel"),
   and ends at the Ras El Hekma building site.
 
 Distances are compressed: about 750 m of desert road and 1 km of coast. A Sahel bus at the Dokki
 microbus station skips the drive. The big map (M) has two sheets, Cairo and the North Coast; click to switch.
+
+## Story
+
+Six missions: a morning at the ahwa, a microbus shift, a koshary delivery into the compound, the
+neighbourhood gam'eya, the two Sahels, and a last look from Kasr El Nil Bridge. Choices are stored as
+story flags and come back later:
+- named characters say new lines once a mission is behind you (Salah, Fathy, Hamada, Om Hassan, Hajj Reda,
+  Nour, Yasmine…);
+- if you cover Hajj Reda's 50 pounds, he pays it back the next day, worth less after inflation;
+- if you invite Yasmine to Good Sahel, she turns up at Sayed's corn cart;
+- the ending reads all of it back.
+
+Saves are versioned (older saves are migrated on load). Camera shake can be turned off in the pause menu.
 
 No backend. Open `index.html` through any static server:
 

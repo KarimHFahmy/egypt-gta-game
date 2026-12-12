@@ -28,6 +28,7 @@ const STR = {
   resume: { ar: 'كمّل', en: 'Resume' },
   restart: { ar: 'ابدأ من الأول', en: 'New game' },
   sound: { ar: 'الصوت', en: 'Sound' },
+  shake: { ar: 'اهتزاز الكاميرا', en: 'Camera shake' },
   gfx: { ar: 'الجرافيكس', en: 'Graphics' }, gfxHigh: { ar: 'عالي', en: 'High' }, gfxFast: { ar: 'سريع', en: 'Fast' },
   on: { ar: 'شغال', en: 'on' }, off: { ar: 'مقفول', en: 'off' },
   lang: { ar: 'English', en: 'عربي' },
@@ -139,6 +140,7 @@ const NEWS = [
   ['خبير: «الجمعية» أنجح نظام بنكي في الشرق الأوسط', 'Expert: the gam\'eya is the region\'s most reliable bank'],
 ];
 
+const REDA_PAID = { ar: 'مش أول الشهر، بس الحاج رضا رجّع الخمسين فعلًا. بس الخمسين دي بقت تجيب أقل بـ{p}٪.', en: 'It isn\'t the 1st, but Hajj Reda actually paid back the 50. It just buys {p}% less now.' };
 const INFL_MSG = { ar: 'يوم جديد… الأسعار زادت {p}٪. مرتبك: زي ما هو.', en: 'New day. Prices up {p}%. Your pay: unchanged.' };
 
 // Shops / points of interest. base = price at day 1. eg = identity shift. hp = health.

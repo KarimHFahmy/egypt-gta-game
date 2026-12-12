@@ -41,12 +41,12 @@ function coastDistrict(x, z) {
   if (z > -1100) return Math.abs(x - NC.DX) < 80 ? ['طريق مصر إسكندرية الصحراوي', 'Cairo–Alexandria Desert Road'] : ['الصحرا الغربية', 'Western Desert'];
   if (x > NC.ALEX) return ['الإسكندرية', 'Alexandria'];
   if (x > NC.GOOD[0]) return ['الساحل الطيب · العجمي', 'Good Sahel · Agami'];
-  if (x > NC.EVIL[1]) return ['الطريق الساحلي الدولي', 'International Coastal Road'];
+  if (x > NC.EVIL[1]) return ['العلمين · الطريق الساحلي', 'El Alamein · Coastal Road'];
   if (x > NC.EVIL[0]) return ['الساحل الشرير · سيدي عبد الرحمن', 'Evil Sahel · Sidi Abdel Rahman'];
   return ['رأس الحكمة', 'Ras El Hekma'];
 }
 const COAST_LABELS = [[-330, -740, ['وادي النطرون', 'WADI EL NATRUN']], [-1340, -1080, ['رأس الحكمة ←', '← RAS EL HEKMA']], [-300, -425, ['الوراق', 'EL WARRAQ']], [-470, -820, ['طريق مصر إسكندرية الصحراوي', 'CAIRO–ALEX DESERT ROAD']], [-600, -1190, ['الساحل الطيب · العجمي', 'GOOD SAHEL · AGAMI']],
-  [-1180, -1192, ['الساحل الشرير', 'EVIL SAHEL']], [-1180, -1120, ['سيدي عبد الرحمن', 'SIDI ABDEL RAHMAN']], [-275, -1110, ['الإسكندرية', 'ALEXANDRIA']], [-800, -1300, ['البحر المتوسط', 'MEDITERRANEAN SEA']], [140, -800, ['الدلتا', 'NILE DELTA']], [-885, -1130, ['الطريق الساحلي', 'COASTAL ROAD']]];
+  [-1180, -1192, ['الساحل الشرير', 'EVIL SAHEL']], [-1180, -1120, ['سيدي عبد الرحمن', 'SIDI ABDEL RAHMAN']], [-275, -1110, ['الإسكندرية', 'ALEXANDRIA']], [-800, -1300, ['البحر المتوسط', 'MEDITERRANEAN SEA']], [140, -800, ['الدلتا', 'NILE DELTA']], [-885, -1130, ['العلمين', 'EL ALAMEIN']]];
 
 // lamp posts along both roads (merged into the city's instanced lamps)
 function coastLampPts(pts) {
@@ -68,6 +68,9 @@ function northCoast(scene) {
     P([cx, cz]).box(cx, 0, cz, w, 0.06, d, pick(['#6f9a45', '#7fa64e', '#8ea957', '#a3a35a', '#5e8a3c', '#9c8a5a']), { ao: false }); }
   for (let i = 0; i < 60; i++) { const x = R(NC.DELTA + 10, 440), z = R(NC.SHORE + 10, -470); if (Math.abs(x) > 45) palm(x, z, R(0.8, 1.05)); }
   desertRoad(scene); alexandria(scene); goodSahel(scene); evilSahel(scene); rasElHekma(scene);
+  // El Alamein: the stretch Sayed tells you to drive past, between Agami and the white wall
+  { const x = -880, z = NC.RZ + 10.5, Q = P([x, z]); for (const s of [-1.9, 1.9]) { Q.box(x, 0, z + s, 0.25, 4.2, 0.25, '#9aa3a8'); COL.box(x - .2, x + .2, z + s - .2, z + s + .2, 4.2); }
+    sign(scene, 'العلمين\nEl Alamein', '#0e6b3a', '#ffffff', x + 0.15, 3.3, z, Math.PI / 2, 4.6, 1.8); }
   // dunes either side of the road (no collision: soft sand)
   for (let i = 0; i < 70; i++) {
     const x = R(-1300, 300), z = R(-1080, -470); if (Math.abs(x - NC.DX) < 45 || (x > -45 && x < 45)) continue;
