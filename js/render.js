@@ -128,3 +128,15 @@ function makePools(scene, pts) {
   pts.forEach(([x, z, y, s], i) => { _bm.compose(_bp.set(x, y + 0.06, z), _bq.identity(), _bs.set(s, 1, s)); im.setMatrixAt(i, _bm); });
   im.instanceMatrix.needsUpdate = true; scene.add(im); RD.pools = im; return im;
 }
+
+// Reflection map for car paint and glass: the daytime sky, a dusty ground and a ring of building silhouettes,
+// pre-filtered once with PMREM. Its strength follows the time of day (setActorEnvLevel).
+function makeEnvMap(renderer) {
+  const main = RD.sky, sc = new THREE.Scene(), sky = makeSky(sc), u = sky.material.uniforms;
+  u.top.value.set('#4f86c6'); u.hz.value.set('#e4e2d8'); u.ground.value.set('#7d6d58'); u.sunDir.value.set(0.45, 0.62, 0.3).normalize(); u.sunCol.value.setRGB(1, 0.93, 0.8); u.haze.value = 1;
+  const mat = new THREE.MeshBasicMaterial({ color: '#5a5048' });
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, h = 30 + (i * 37 % 11) * 9, m = new THREE.Mesh(new THREE.BoxGeometry(70, h, 20), mat); m.position.set(Math.cos(a) * 260, h / 2 - 8, Math.sin(a) * 260); m.lookAt(0, h / 2 - 8, 0); sc.add(m); }
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(sc, 0.02, 0.5, 4000);
+  pm.dispose(); sky.geometry.dispose(); sky.material.dispose(); RD.sky = main;
+  return rt.texture;
+}

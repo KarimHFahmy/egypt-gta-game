@@ -9,7 +9,7 @@ const fmt = (o, v) => tr(o).replace(/\{(\w+)\}/g, (_, k) => v[k]);
 // Fixed UI strings
 const STR = {
   title: { ar: 'مصر ولا Egypt؟', en: 'Masr or Egypt?' },
-  sub: { ar: 'لعبة عالم مفتوح ساخرة عن بلد واحد… بإسمين', en: 'An open-world satire about one country with two names' },
+  sub: { ar: 'بلد واحد… بوشّين. لعبة عالم مفتوح بين مصر و Egypt', en: 'One country, two sides. An open-world game between Masr and Egypt' },
   pitch: {
     ar: 'على السوشيال ميديا، المصريين بقوا يقولوا بسخرية إن فيه بلدين: «Egypt» — الكومباوند والساحل والـ Spanish latte والإنجليزي — و«مصر»: الميكروباص والكشري و«الدولار بكام النهارده؟». سوق، اشتغل، واعدي الكوبري بين الناحيتين.',
     en: 'Online, Egyptians joke that there are now two countries: "Egypt" (compounds, Sahel, Spanish latte, English) and "Masr" (microbuses, koshary, and "what\'s the dollar at today?"). Drive, hustle, and cross the bridge between them.'
@@ -23,7 +23,7 @@ const STR = {
     ar: [['WASD / الأسهم', 'مشي وسواقة'], ['الماوس', 'لف الكاميرا (دوس على الشاشة)'], ['Shift', 'جري'], ['Space', 'نط / فرامل يد'], ['F', 'اركب / انزل'], ['E', 'كلّم / اشتري / كمّل'], ['H', 'كلاكس'], ['R', 'الراديو'], ['M', 'الخريطة'], ['L', 'اللغة'], ['Esc', 'إيقاف']],
     en: [['WASD / arrows', 'walk and drive'], ['Mouse', 'look around (click the screen)'], ['Shift', 'run'], ['Space', 'jump / handbrake'], ['F', 'get in / out'], ['E', 'talk / buy / continue'], ['H', 'horn'], ['R', 'radio'], ['M', 'map'], ['L', 'language'], ['Esc', 'pause']]
   },
-  satire: { ar: 'لعبة ساخرة. كل الشخصيات والأخبار من خيالنا.', en: 'Satire. All characters and news are made up.' },
+  satire: { ar: 'كل الشخصيات والأماكن التجارية والأخبار من خيالنا.', en: 'All characters, businesses and news are made up.' },
   paused: { ar: 'استراحة شاي', en: 'Tea break' },
   resume: { ar: 'كمّل', en: 'Resume' },
   restart: { ar: 'ابدأ من الأول', en: 'New game' },

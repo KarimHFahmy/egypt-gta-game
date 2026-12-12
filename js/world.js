@@ -480,16 +480,7 @@ function parkedCars() {
     else { const z = a.z, x0 = Math.min(a.x, b.x) + 12, x1 = Math.max(a.x, b.x) - 12; for (const sd of [-1, 1]) for (let x = x0; x < x1; x += R(5.4, 7)) if (rnd() < 0.5 && ok(x, z + sd * 5.75)) PARKED.push([x, z + sd * 5.75, Math.PI / 2]); }
   }
   const CC = ['#f2f2f0', '#c9c9c4', '#2b2b2b', '#8a2c2c', '#c9b37a', '#6d8fa8', '#3f5e3a', '#dcdcdc', '#5b5b8f', '#b8862f', '#e8e2d0'];
-  for (const [x, z, yaw] of PARKED) { const hx = yaw ? 2.1 : 0.9, hz = yaw ? 0.9 : 2.1; COL.box(x - hx, x + hx, z - hz, z + hz, 1.6, { parked: 1 }); inst('parked', mtx(x, 0.04, z, yaw + (rnd() < 0.5 ? Math.PI : 0) + R(-0.04, 0.04)), pick(CC)); }
-}
-function carGeo() {
-  const b = new Batch();
-  b.box(0, 0.32, 0, 1.76, 0.62, 4.1, '#ffffff', { ao: false }); b.box(0, 0.94, -0.2, 1.56, 0.52, 2.1, '#ffffff', { ao: false });
-  b.box(0, 1.0, -0.2, 1.6, 0.36, 1.9, '#1d252c', { ao: false, top: false }); b.box(0, 1.0, -0.2, 1.4, 0.36, 2.16, '#1d252c', { ao: false, top: false });
-  for (const zz of [2.06, -2.06]) b.box(0, 0.36, zz, 1.8, 0.16, 0.1, '#8a8a8a', { ao: false });
-  for (const [x, z] of [[-0.8, 1.3], [0.8, 1.3], [-0.8, -1.3], [0.8, -1.3]]) b.box(x, 0, z, 0.26, 0.64, 0.64, '#151515', { ao: false });
-  for (const s of [-1, 1]) { b.box(s * 0.6, 0.72, 2.07, 0.3, 0.14, 0.04, '#fff4cc', { ao: false }); b.box(s * 0.6, 0.72, -2.07, 0.26, 0.12, 0.04, '#9a1010', { ao: false }); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); return g;
+  for (const [x, z, yaw] of PARKED) { const hx = yaw ? 2.1 : 0.9, hz = yaw ? 0.9 : 2.1; COL.box(x - hx, x + hx, z - hz, z + hz, 1.6, { parked: 1 }); inst(rnd() < 0.55 ? 'parked' : 'parked2', mtx(x, 0.0, z, yaw + (rnd() < 0.5 ? Math.PI : 0) + R(-0.04, 0.04)), pick(CC)); }
 }
 const WIREG = new THREE.BoxGeometry(1, 1, 1);
 function wire(P, ax, ay, az, bx, by, bz, sag) {
@@ -582,7 +573,8 @@ function flushInst(scene) {
     lounge: [up(new THREE.BoxGeometry(0.7, 0.3, 1.9)), new THREE.MeshLambertMaterial()],
     lampP: [lampPole, new THREE.MeshLambertMaterial()],
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
-    parked: [carGeo(), new THREE.MeshLambertMaterial({ vertexColors: true })],
+    parked: [parkedCarGeo('old'), PARKED_M],
+    parked2: [parkedCarGeo('sedan'), PARKED_M],
   };
   for (const k in INST) {
     const list = INST[k], [g, m] = D[k];

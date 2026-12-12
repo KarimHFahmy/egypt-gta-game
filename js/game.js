@@ -33,12 +33,15 @@ async function init() {
   scene.add(sun); scene.add(sun.target);
   setupPost(renderer);
   buildWorld(scene);
+  setActorEnv(makeEnvMap(renderer));
   clock = new THREE.Timer(); clock.connect(document);
   spawnAll();
   makeBlobs(scene, 160);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   bindInput();
   applyLang();
+  // compile every shader up front (in parallel where the GPU driver allows) so the first frames don't stall
+  try { if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 6000))]); else renderer.compile(scene, cam); } catch (e) {}
   $('loading').hidden = true; $('startBtns').hidden = false;
   if (loadSave()) $('btnCont').hidden = false;
   loop();
@@ -48,7 +51,7 @@ async function init() {
 const EZ = {};
 function spawnAll() {
   // player
-  const pm = makePerson({ shirt: '#2f6db5', pants: '#2b2b33', hair: '#1a120c', skin: '#a86b45' });
+  const pm = makePerson({ shirt: '#2f6db5', pants: '#2b3a55', hair: '#1a120c', hairStyle: 'short', skin: '#a86b45', idle: 'stand', height: 1, swag: 1.1 });
   P = { p: pm, g: pm.g, pos: V3(WD.pos.spawn.x, 0.15, WD.pos.spawn.z), yaw: -Math.PI / 2, vy: 0, y: 0, vehicle: null, ph: 0, down: 0 };
   scene.add(P.g);
   // parked vehicles the story uses
@@ -90,7 +93,8 @@ function spawnAll() {
 }
 function aiCar(type, zone, first) {
   const v = new Vehicle(scene, type, 0, 0, 0); v.ai = { zone }; G.vehicles.push(v);
-  if (['toktok', 'cart', 'scooter', 'golf'].includes(type)) v.addDriver(zone === 'egypt' ? egyptLook() : (type === 'cart' ? { galabeya: true, shirt: '#8a7a65', mustache: true, hair: '#222' } : masrLook()));
+  const look = zone === 'egypt' ? egyptLook() : type === 'cart' ? { galabeya: true, shirt: '#8a7a65', mustache: true, hair: '#222', hairStyle: 'bald', belly: true } : type === 'police' ? { shirt: '#f2f2f2', pants: '#f2f2f2', hair: '#111', mustache: true, cap: '#f2f2f2', capKind: 'baseball' } : masrLook();
+  look.phone = false; v.addDriver(look); v.driverLook = look;
   placeAI(v, first); return v;
 }
 function placeAI(v, any) {
@@ -442,14 +446,14 @@ function toggleVehicle() {
   const v = nearestVehicle(); if (!v) return;
   if (v.ai) { // carjack
     const zone = v.ai.zone; v.ai = null; v.speed *= 0.3;
-    const ped = new Ped(scene, zone, v.driverMesh ? undefined : undefined); v.dropDriver();
+    const ped = new Ped(scene, zone, v.driverLook); v.dropDriver();
     const r = WD.pedRects.reduce((b, r) => { const d = Math.hypot(clamp(v.pos.x, r.x0, r.x1) - v.pos.x, clamp(v.pos.z, r.z0, r.z1) - v.pos.z); return d < b[0] ? [d, r] : b; }, [1e9, null])[1];
     ped.placeRect(r); ped.pos.set(v.pos.x - Math.cos(v.yaw) * 2, 0, v.pos.z + Math.sin(v.yaw) * 2); ped.s = ped.nearestS(); ped.pause = 1.5; ped.update(0); G.peds.push(ped);
     say(ped, line(mpick(zone === 'egypt' ? JACK_EGYPT : JACK_LINES)), 3); addHeat(1);
     setTimeout(() => aiCar(v.type, zone, false), 3000);
   }
   P.vehicle = v; v.speed = v.speed || 0;
-  if (v.rider) { seat(P.p); P.g.position.set(v.rider[0], v.rider[1] - 0.88, v.rider[2]); P.g.rotation.set(0, 0, 0); v.g.add(P.g); }
+  if (v.rider) v.seatPerson(P.p);
   else P.g.visible = false;
   AU.setStation(zoneAt(v.pos.x, v.pos.z) === 'egypt' ? 2 : (v.type === 'cart' ? 0 : 1));
   if (AU.station) toast(tr(RADIO[AU.station]) + ' · [R]', 1.6, 'radio');
@@ -458,8 +462,8 @@ function toggleVehicle() {
 function exitVehicle() {
   const v = P.vehicle;
   P.vehicle = null; AU.setStation(0); AU.engine(false, 0, 1, v.type);
-  if (P.g.parent !== scene) { v.g.remove(P.g); scene.add(P.g); }
-  P.g.visible = true; P.p.legs.forEach(l => l.rotation.x = 0); P.p.arms.forEach(a => a.rotation.x = 0);
+  if (P.g.parent !== scene) { P.g.parent.remove(P.g); scene.add(P.g); }
+  P.g.visible = true; stand(P.p);
   const side = v.d.w / 2 + 0.9; P.pos.set(v.pos.x + Math.cos(v.yaw) * side, 0, v.pos.z - Math.sin(v.yaw) * side); P.y = 0;
   COL.push(P.pos, 0.45); P.yaw = v.yaw;
   // the sayes appears out of nowhere
@@ -483,7 +487,7 @@ function say(obj, text, dur = 3) {
   if (!obj || !text) return;
   for (const b of BUB) if (b.o === obj) { b.el.remove(); b.t = 0; }
   const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; el.dir = /[؀-ۿ]/.test(text) ? 'rtl' : 'ltr';
-  $('bubbles').appendChild(el); BUB.push({ el, o: obj, t: dur });
+  $('bubbles').appendChild(el); BUB.push({ el, o: obj, t: dur }); obj.talkT = Math.min(dur, 2.5);
 }
 function bubbles(dt) {
   const v = V3();
@@ -625,7 +629,7 @@ function playerUpdate(dt) {
     if (Math.abs(v.speed) < 0.5 && K.KeyH) {}
     return;
   }
-  if (P.down > 0) { P.down -= dt; P.g.rotation.x = lerp(P.g.rotation.x, -1.5, dt * 8); if (P.down <= 0) P.g.rotation.x = 0; P.g.position.set(P.pos.x, P.pos.y, P.pos.z); return; }
+  if (P.down > 0) { P.down -= dt; P.g.rotation.x = lerp(P.g.rotation.x, -1.5, dt * 8); animPerson(P.p, dt, { pose: 'down' }); if (P.down <= 0) P.g.rotation.x = 0; P.g.position.set(P.pos.x, P.pos.y, P.pos.z); return; }
   const run = K.ShiftLeft || K.ShiftRight || Math.hypot(TJ.x, TJ.y) > 0.92, sp = (run ? 6.4 : 3.1) * (frozen ? 0 : 1);
   const fx = fwdX(camYaw), fz = fwdZ(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
   let mx = fx * ax.y + rx * ax.x, mz = fz * ax.y + rz * ax.x; const m = Math.hypot(mx, mz);
@@ -638,8 +642,7 @@ function playerUpdate(dt) {
   for (const p of G.peds) { if (p.parked) continue; const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001) { p.pos.x += dx / d * (0.75 - d) * 0.6; p.pos.z += dz / d * (0.75 - d) * 0.6; P.pos.x -= dx / d * (0.75 - d) * 0.4; P.pos.z -= dz / d * (0.75 - d) * 0.4; } }
   P.vy -= 16 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0;
   P.pos.y = groundY(P.pos.x, P.pos.z) + P.y;
-  const a = m > 0.05 ? Math.sin(P.ph) * (run ? 0.8 : 0.55) : 0;
-  P.p.legs[0].rotation.x = a; P.p.legs[1].rotation.x = -a; P.p.arms[0].rotation.x = -a * 0.8; P.p.arms[1].rotation.x = a * 0.8;
+  animPerson(P.p, dt, { speed: m > 0.05 ? sp * Math.min(1, m) : 0, pose: P.y > 0.05 ? 'air' : undefined });
   P.g.position.copy(P.pos); P.g.rotation.y = P.yaw;
   AU.engine(false, 0, 1, 'x');
 }
@@ -650,7 +653,7 @@ const camPos = V3(), camTgt = V3();
 function cameraUpdate(dt) {
   const v = P.vehicle;
   if (v && G.time - lastLook > 1.6) camYaw += angDiff(camYaw, v.yaw + (v.speed < -1 ? Math.PI : 0)) * Math.min(1, dt * 2.5);
-  const port = cam.aspect < 1 ? 1.35 : 1, dist = (v ? v.d.cam : 5.2) * port, h = v ? 1.6 : 1.55;
+  const port = cam.aspect < 1 ? 1.35 : 1, dist = (v ? v.d.cam : 4.5) * port, h = v ? 1.6 : 1.45;
   const tgt = V3(P.pos.x, P.pos.y + h, P.pos.z);
   // keep the camera out of buildings: first try lifting it over the obstacle, then pull it in
   let want, best = -1;
@@ -774,7 +777,7 @@ function lighting() {
   else { sun.color.copy(SKY.sunDay).lerp(SKY.sunSet, dusk); sun.intensity = 0.3 + 3.1 * day; }
   sun.shadow.intensity = moonUp ? 0.5 : 0.78 + 0.1 * ex;
   hemi.color.copy(SKY.hemiNight).lerp(SKY.hemiDay, day).lerp(SKY.setHz, dusk * 0.25); hemi.groundColor.copy(SKY.gndNight).lerp(SKY.gndDay, day);
-  hemi.intensity = 0.95 + 0.85 * day;
+  hemi.intensity = 0.95 + 0.85 * day; setActorEnvLevel(lerp(0.12, 1, day));
   // water
   for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; }
   // the city lights up as it gets properly dark (smoothstep on darkness, not a linear fade)
