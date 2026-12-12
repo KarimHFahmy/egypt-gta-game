@@ -137,13 +137,13 @@ function shopTex() {
   const order = SHOP_NAMES.slice().sort(() => Math.random() - 0.5), W = 2048, H = 224, c = mkCanvas(W, H), g = c.getContext('2d'), lc = mkCanvas(W / 4, H / 4), lg = lc.getContext('2d'), sw = W / 8;
   lg.fillStyle = '#000'; lg.fillRect(0, 0, W / 4, H / 4);
   g.fillStyle = '#cfc6b4'; g.fillRect(0, 0, W, H);
+  const lits = [], sy0 = 68;
   for (let i = 0; i < 8; i++) {
     const x = i * sw, [name, bg, fg] = order[i];
     g.fillStyle = '#b9b0a0'; g.fillRect(x, 0, 10, H); // pier between shops
     g.fillStyle = bg; g.fillRect(x + 14, 8, sw - 28, 52); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.strokeRect(x + 15, 9, sw - 30, 50);
     g.fillStyle = fg; g.font = `40px Lalezar, Cairo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(name, x + sw / 2, 36, sw - 44);
-    lg.fillStyle = '#cfcfcf'; lg.fillRect((x + 14) / 4, 2, (sw - 28) / 4, 13);
-    const sy = 68, sh = H - sy;
+    const sy = 68, sh = H - sy; let open = false;
     if (Math.random() < 0.38) { // rolled-down shutter
       g.fillStyle = mpick(['#8e9193', '#7c8a84', '#9a8f80', '#6f7f8f']); g.fillRect(x + 14, sy, sw - 28, sh);
       for (let k = sy; k < H; k += 7) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + 14, k, sw - 28, 2); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 14, k + 2, sw - 28, 1); }
@@ -153,9 +153,16 @@ function shopTex() {
       for (let s = 0; s < 4; s++) { const yy = sy + 14 + s * 34; g.fillStyle = '#5a4a3a'; g.fillRect(x + 20, yy + 24, sw - 40, 4);
         for (let k = x + 22; k < x + sw - 26; k += 10) { g.fillStyle = mpick(['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#457b9d', '#ffffff', '#8ac926', '#ff595e']); g.fillRect(k, yy + 8 + R(0, 8), 8, 16); } }
       g.fillStyle = '#f2efe8'; g.fillRect(x + 30, sy + 4, sw - 60, 4);
-      lg.fillStyle = mpick(['#e8f6ff', '#fff3d6']); lg.fillRect((x + 14) / 4, sy / 4, (sw - 28) / 4, sh / 4);
+      open = true;
       if (Math.random() < 0.5) { g.fillStyle = '#d8d8d8'; g.fillRect(x + sw - 70, sy + 40, 40, sh - 40); g.fillStyle = '#c8102e'; g.fillRect(x + sw - 70, sy + 40, 40, 16); } // drinks fridge
     }
+    lits.push([x, open]);
+  }
+  // night glow: the sign and the open shop's own interior, brightened (not a flat white panel)
+  for (const [x, open] of lits) {
+    lg.drawImage(c, x + 14, 8, sw - 28, 52, (x + 14) / 4, 2, (sw - 28) / 4, 13);
+    if (open) { lg.drawImage(c, x + 14, sy0, sw - 28, H - sy0, (x + 14) / 4, sy0 / 4, (sw - 28) / 4, (H - sy0) / 4);
+      lg.save(); lg.globalCompositeOperation = 'screen'; lg.fillStyle = mpick(['rgba(255,236,200,.5)', 'rgba(220,240,255,.5)']); lg.fillRect((x + 14) / 4, sy0 / 4, (sw - 28) / 4, (H - sy0) / 4); lg.restore(); }
   }
   noise(g, W, H, 3000, 0.15, ['#000', '#fff'], 1, 3);
   return { map: texFrom(c), lit: texFrom(lc) };

@@ -1,13 +1,13 @@
 'use strict';
 // ---------- City layout ----------
-// North = -z (the sea). The Nile runs north-south at x∈[-35,35]. West: Masr. East: the corniche strip, then the compound wall ("Egypt").
+// North = -z (toward the Delta; the North Coast is in coast.js). The Nile runs north-south at x∈[-35,35]. West: Masr. East: the corniche strip, then the compound wall ("Egypt").
 const WD = {
   RXM: [-400, -330, -260, -190, -120, -50],
   ZS: [-390, -350, -280, -210, -140, -70, 0, 70, 140, 210, 280, 350],
   ZE: [-390, -350, -280, -210, -140, -70, 0, 70, 140, 150, 210, 280, 350],
   COAST: -390, CX: [130, 240, 350], CZ: [-300, -150, 0, 150, 300],
-  WALL: { x0: 100, x1: 440, z0: -370, z1: 370 }, BR: [-390, 0, 210], NILE: 35, SEA: -440, BEACH: -398,
-  nodes: new Map(), edges: [], pedRects: [], wander: [], villas: [], pos: {}, gates: [], mats: [], lamps: null, signs: [], water: [],
+  WALL: { x0: 100, x1: 440, z0: -370, z1: 370 }, BR: [-390, 0, 210], NILE: 35, CITYN: -398,
+  nodes: new Map(), edges: [], parked: [], pedRects: [], wander: [], villas: [], pos: {}, gates: [], mats: [], lamps: null, signs: [], water: [],
 };
 const hwOf = x => (x === -50 || x === 50) ? 8 : 7;
 const AREAS = []; // raised sidewalks / plazas {x0,x1,z0,z1,y}
@@ -19,7 +19,8 @@ function groundY(x, z) {
 function zoneAt(x, z) {
   const W = WD.WALL;
   if (x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1) return 'egypt';
-  if (z < WD.BEACH && x > 120) return 'egypt';
+  if (z < -1040) return x > NC.EVIL[0] && x < NC.EVIL[1] && (z < NC.WALLZ || z > NC.RZ + 8) ? 'egypt' : x > NC.GOOD[0] - 10 ? 'masr' : 'mid';
+  if (z < -440) return 'mid';
   if (x < -35) return 'masr';
   return 'mid';
 }
@@ -39,19 +40,19 @@ const SIGNS_MASR = [['كشري الأسطى', '#c8102e', '#fff'], ['فول وط�
   ['عصير قصب', '#3d8b2f', '#fff'], ['بقالة الأمانة', '#f2c14e', '#7a1010'], ['مستر محمد — فيزيا ثانوية عامة', '#fff', '#c8102e'], ['تصليح تكييفات', '#0d5ea8', '#fff'], ['حلواني', '#8b1d5c', '#fff'], ['ملابس جاهزة', '#5b2b82', '#fff'],
   ['سنترال', '#2a2a2a', '#fff'], ['أسماك', '#0f6e8c', '#fff'], ['عطارة', '#6b3e1e', '#f6d08a'], ['ورشة ميكانيكا', '#333', '#ffcc00'], ['كوافير', '#d23f88', '#fff'], ['خردوات', '#795548', '#fff']];
 
-// ---------- real places: street names and districts (Giza west bank, Corniche, New Cairo, North Coast) ----------
+// ---------- real places: street names and districts (Giza west bank, Corniche, New Cairo; the coast is in coast.js) ----------
 const STREETS = {
   x: { '-400': ['الطريق الدائري', 'Ring Road'], '-330': ['شارع المريوطية', 'Mariouteya St'], '-260': ['شارع ناهيا', 'Nahya St'], '-190': ['شارع السودان', 'Sudan St'], '-120': ['شارع الدقي', 'Dokki St'],
        '-50': ['كورنيش النيل - العجوزة', 'Nile Corniche · Agouza'], '50': ['كورنيش النيل - جاردن سيتي', 'Nile Corniche · Garden City'],
        '130': ['شارع البنفسج', 'El Banafseg St'], '240': ['محور محمد نجيب', 'Mohamed Naguib Axis'], '350': ['شارع الياسمين', 'El Yasmeen St'] },
-  z: { '-390': ['الطريق الساحلي', 'Coastal Rd'], '-350': ['شارع الوحدة', 'El Wehda St'], '-280': ['شارع البصراوي', 'El Basrawy St'], '-210': ['شارع مطار إمبابة', 'Imbaba Airport St'],
+  z: { '-390': ['محور روض الفرج', 'Rod El Farag Axis'], '-350': ['شارع الوحدة', 'El Wehda St'], '-280': ['شارع البصراوي', 'El Basrawy St'], '-210': ['شارع مطار إمبابة', 'Imbaba Airport St'],
        '-140': ['شارع ٢٦ يوليو', '26th of July St'], '-70': ['شارع شهاب', 'Shehab St'], '0': ['شارع التحرير', 'Tahrir St'], '70': ['شارع مصدق', 'Mossadak St'], '140': ['شارع مراد', 'Murad St'],
        '210': ['شارع فيصل', 'Faisal St'], '280': ['شارع العشرين', 'El Eshreen St'], '350': ['شارع الهرم', 'El Haram St'] },
   zE: { '-300': ['شارع اللوتس', 'El Lotus St'], '-150': ['شارع النرجس', 'El Narges St'], '0': ['شارع التسعين الشمالي', 'North 90th St'], '150': ['شارع التسعين الجنوبي', 'South 90th St'], '300': ['شارع الأندلس', 'El Andalus St'] },
   bridge: { '-390': ['محور روض الفرج', 'Rod El Farag Axis'], '0': ['كوبري قصر النيل', 'Kasr El Nil Bridge'], '210': ['كوبري عباس', 'Abbas Bridge'] },
 };
 function districtAt(x, z) {
-  if (z < WD.BEACH) return x > 100 ? ['الساحل الشرير · سيدي عبد الرحمن', 'Evil Sahel · Sidi Abdel Rahman'] : ['الساحل الطيب · الساحل القديم', 'Good Sahel · the old North Coast'];
+  if (z < WD.CITYN) return coastDistrict(x, z);
   const W = WD.WALL; if (x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1) return ['التجمع الخامس · القاهرة الجديدة', 'Fifth Settlement · New Cairo'];
   if (x > 35) return ['كورنيش النيل · جاردن سيتي', 'Nile Corniche · Garden City'];
   if (x > -35) return ['النيل', 'The Nile'];
@@ -63,7 +64,7 @@ function districtAt(x, z) {
   return ['الهرم', 'El Haram'];
 }
 const MAP_LABELS = [[-300, -300, ['إمبابة', 'IMBABA']], [-120, -110, ['المهندسين', 'MOHANDESSIN']], [-330, 20, ['بولاق الدكرور', 'BULAQ']], [-110, 60, ['الدقي', 'DOKKI']], [-240, 230, ['فيصل', 'FAISAL']], [-240, 330, ['الهرم', 'EL HARAM']],
-  [68, -230, ['جاردن سيتي', 'GARDEN CITY']], [270, 60, ['التجمع الخامس', 'FIFTH SETTLEMENT']], [-240, -420, ['الساحل الطيب', 'GOOD SAHEL']], [280, -420, ['سيدي عبد الرحمن', 'SIDI ABDEL RAHMAN']], [0, 330, ['النيل', 'NILE']]];
+  [68, -230, ['جاردن سيتي', 'GARDEN CITY']], [270, 60, ['التجمع الخامس', 'FIFTH SETTLEMENT']], [0, 330, ['النيل', 'NILE']]];
 function streetSignAtlas() { // blue bilingual Egyptian street plates, all in one texture
   const names = []; for (const g of Object.values(STREETS)) for (const k in g) if (!names.some(n => n[0] === g[k][0])) names.push(g[k]);
   const cols = 2, rows = Math.ceil(names.length / cols), W = 512, H = 128, c = mkCanvas(W * cols, H * rows), g = c.getContext('2d');
@@ -114,6 +115,7 @@ function buildGraph() {
   for (const z of CZ) for (let i = 0; i < CX.length; i++) { node(CX[i], z, 'egypt'); if (i) edge(node(CX[i - 1], z), node(CX[i], z)); }
   for (const x of CX) for (let j = 1; j < CZ.length; j++) edge(node(x, CZ[j - 1]), node(x, CZ[j]));
   edge(node(50, 0), node(130, 0), 'gate'); edge(node(50, 150), node(130, 150), 'gate');
+  coastGraph();
 }
 
 // ---------- materials ----------
@@ -164,7 +166,7 @@ function masrBuilding(x0, x1, z0, z1, sides, o = {}) {
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const near = cx > -140 ? 4 : 0;
   const floors = o.floors || RI(3 + (near ? 2 : 0), 9 + near), h = floors * 3.5;
-  const brick = o.brick ?? rnd() < 0.4, kind = brick ? 'brick' : (near && rnd() < 0.4 ? 'classic' : 'plaster'), col = brick ? '#ffffff' : kind === 'classic' ? pick(['#ffffff', '#f6ead8', '#f0e4cf', '#fbe9d2']) : pick(PAL), uo = RI(0, 3) * 0.25;
+  const brick = o.brick ?? rnd() < 0.4, kind = o.kind && !brick ? o.kind : brick ? 'brick' : (near && rnd() < 0.4 ? 'classic' : 'plaster'), col = brick ? '#ffffff' : kind === 'classic' ? pick(['#ffffff', '#f6ead8', '#f0e4cf', '#fbe9d2']) : pick(PAL), uo = RI(0, 3) * 0.25;
   B(kind, cx, cz).b.box(cx, 0, cz, w, h, d, col, { uo });
   // ground-floor shops on every street-facing side
   if (!o.noShops) { const S = B('shop', cx, cz).b, e = 0.07, y0 = 0.15, y1 = 3.45, su = () => RI(0, 7) * 0.125;
@@ -215,6 +217,11 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
     for (let i = -2; i <= 2; i++) P.box(cx + i * 8, 0, iz1 - 6, 0.2, 3.2, 0.2, '#555');
     P.box(cx, 3.2, iz1 - 6, 36, 0.2, 5, '#2f6f8f');
     sign(scene, 'موقف ميكروباص الدقي', '#2f6f8f', '#fff', cx, 4.6, iz1 - 3.4, 0, 12, 2);
+    // the Sahel bus stop at the east end of the station
+    P.box(ix1 - 4, 0.15, iz1 - 3, 5, 0.12, 1.8, '#d8d2c4'); P.box(ix1 - 4, 2.65, iz1 - 3, 5.4, 0.12, 2.2, '#1d6fb8');
+    for (const s of [-1, 1]) P.box(ix1 - 4 + s * 2.3, 0.15, iz1 - 3.7, 0.12, 2.5, 0.12, '#555');
+    sign(scene, 'أتوبيس الساحل · Sahel bus', '#1d6fb8', '#fff', ix1 - 4, 3.1, iz1 - 1.85, 0, 5, 0.8);
+    WD.pos.busCairo = { x: ix1 - 4, z: iz1 - 0.6 };
     return;
   }
   if (special === 'park') {
@@ -401,31 +408,6 @@ function towers(scene, x0, x1, z0, z1, iconic) {
   } else for (let k = 0; k < 2; k++) { const a = lerp(x0 + 12, x1 - 12, k), h = R(40, 90); G.box(a, 0, cz, 18, h, z1 - z0 - 14, '#ffffff'); COL.box(a - 9, a + 9, z0 + 7, z1 - 7, h, { bld: 'glass' }); }
 }
 
-// ---------- beaches ----------
-function beaches(scene) {
-  const S = WD.BEACH;
-  // Good Sahel: public, crowded, colourful
-  for (let i = 0; i < 260; i++) { const x = R(-430, -45), z = R(-436, -402); inst('umbP', mtx(x, 0, z, 0, 1, 2.4, 1), '#cccccc'); inst('umbC', mtx(x, 2.4, z, 0, 1, 1, 1), pick(['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#457b9d', '#ff6b9a', '#06d6a0'])); }
-  for (let i = 0; i < 160; i++) inst('chair', mtx(R(-430, -45), 0, R(-436, -402), R(0, 6)), pick(['#d62828', '#1d4ed8', '#f8f8f8', '#16a34a']));
-  sign(scene, 'شاطئ عام · الساحل القديم — الدخول مجاني', '#0d6e8a', '#fff', -240, 4, S + 0.4, Math.PI, 14, 1.8);
-  B('plain', -238, S).b.box(-240, 0, S + 0.6, 0.3, 4, 0.3, '#555'); B('plain', -236, S).b.box(-234, 0, S + 0.6, 0.3, 4, 0.3, '#555');
-  WD.wander.push({ x0: -430, x1: -45, z0: -438, z1: -402, zone: 'masr', n: 1 });
-  WD.pos.corn = { x: -200, z: -404 };
-  // Evil Sahel: walled beach club
-  const P = n => B('plain', n[0], n[1]).b;
-  const wl = (x0, x1, z0, z1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; P([cx, cz]).box(cx, 0, cz, x1 - x0, 3.6, z1 - z0, '#f7f5ef'); COL.box(x0, x1, z0, z1, 3.6, { bld: 'wall' }); };
-  for (const [a, b] of [[120, 272], [288, 445]]) for (let x = a; x < b; x += 60) wl(x, Math.min(b, x + 60), S - 0.7, S + 0.7);
-  wl(119.3, 120.7, -436, S); // gap at the waterline: the old shortcut
-  gate(scene, 'sahel', 280, S, 'x', 'BLANC BAY · Sidi Abdel Rahman\nmembers only');
-  for (let i = 0; i < 12; i++) { const x = 140 + i * 24, z = -418; P([x, z]).box(x, 0, z, 6, 0.2, 6, '#e8e0d0'); P([x, z]).box(x, 3, z, 6.4, 0.2, 6.4, '#ffffff'); for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) P([x, z]).box(x + a, 0, z + b, 0.15, 3, 0.15, '#e8e0d0'); inst('lounge', mtx(x - 1, 0.25, z, 0), '#ffffff'); inst('lounge', mtx(x + 1.2, 0.25, z, 0), '#ffffff'); }
-  P([300, -408]).box(300, 0, -407, 30, 0.12, 10, '#e1d6c3'); P([300, -408]).box(300, 0.12, -407, 28, 0.03, 8, '#4fd5e8');
-  P([230, -406]).box(230, 0, -406, 6, 1.4, 3, '#1a1a1a'); P([230, -406]).box(226, 0, -406, 1.4, 3, 1.4, '#111'); P([230, -406]).box(234, 0, -406, 1.4, 3, 1.4, '#111');
-  COL.box(227, 233, -407.5, -404.5, 1.4);
-  WD.wander.push({ x0: 125, x1: 440, z0: -436, z1: -402, zone: 'egypt', n: 0.35 });
-  WD.pos.club = { x: 230, z: -409.5 };
-  for (let x = 130; x < 440; x += 18) palm(x, -400.5, 0.8);
-}
-
 // ---------- corniche strip (east bank): billboards aimed at Masr ----------
 function cornicheEast(scene) {
   const P = n => B('plain', n[0], n[1]).b;
@@ -458,6 +440,7 @@ function lamps() {
   for (const x of WD.CX) for (let z = -295; z <= 295; z += 28) pts.push([x - 7.5, z]);
   for (let x = -40; x <= 40; x += 20) for (const z of WD.BR) pts.push([x, z - 8.6], [x, z + 8.6]);
   for (const x of WD.RXM) for (let z = -380; z <= 390; z += 38) if (!WD.ZS.some(zz => Math.abs(zz - z) < 9)) pts.push([x + hwOf(x) + 0.5, z]);
+  coastLampPts(pts);
   const pools = [];
   for (const [x, z] of pts) { const y = groundY(x, z), masr = x < -45; inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), masr ? '#e6fff2' : '#ffe0b0');
     pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 11 : 13, masr ? '#a8ffd0' : '#ffb35c']); }
@@ -475,12 +458,12 @@ function parkedCars() {
   const avoid = [[-78, 3.4], [-140, 4.2], [-300, 73.4], [-123.2, 40], [-88, 9], [-150, 9], [-100, -9], [-225, 9]];
   const ok = (x, z) => !avoid.some(([a, b]) => Math.abs(a - x) < 9 && Math.abs(b - z) < 9) && !(x > -60 && WD.BR.some(b => Math.abs(z - b) < 20)) && !(WD.station && x > WD.station.x0 - 12 && x < WD.station.x1 + 12 && z > WD.station.z0 - 12 && z < WD.station.z1 + 12);
   for (const e of WD.edges) {
-    const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || b.zone !== 'masr' || a.x > 0 || b.x > 0) continue;
+    const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || b.zone !== 'masr' || a.x > 0 || b.x > 0 || Math.min(a.z, b.z) < WD.CITYN) continue;
     if (a.x === b.x) { const hw = hwOf(a.x), z0 = Math.min(a.z, b.z) + 12, z1 = Math.max(a.z, b.z) - 12; for (const sd of [-1, 1]) for (let z = z0; z < z1; z += R(5.4, 7)) if (rnd() < 0.5 && ok(a.x + sd * (hw - 1.25), z)) PARKED.push([a.x + sd * (hw - 1.25), z, 0]); }
     else { const z = a.z, x0 = Math.min(a.x, b.x) + 12, x1 = Math.max(a.x, b.x) - 12; for (const sd of [-1, 1]) for (let x = x0; x < x1; x += R(5.4, 7)) if (rnd() < 0.5 && ok(x, z + sd * 5.75)) PARKED.push([x, z + sd * 5.75, Math.PI / 2]); }
   }
   const CC = ['#f2f2f0', '#c9c9c4', '#2b2b2b', '#8a2c2c', '#c9b37a', '#6d8fa8', '#3f5e3a', '#dcdcdc', '#5b5b8f', '#b8862f', '#e8e2d0'];
-  for (const [x, z, yaw] of PARKED) { const hx = yaw ? 2.1 : 0.9, hz = yaw ? 0.9 : 2.1; COL.box(x - hx, x + hx, z - hz, z + hz, 1.6, { parked: 1 }); inst(rnd() < 0.55 ? 'parked' : 'parked2', mtx(x, 0.0, z, yaw + (rnd() < 0.5 ? Math.PI : 0) + R(-0.04, 0.04)), pick(CC)); }
+  for (const [x, z, yaw] of PARKED) { const hx = yaw ? 2.1 : 0.9, hz = yaw ? 0.9 : 2.1; COL.box(x - hx, x + hx, z - hz, z + hz, 1.6, { parked: 1 }); WD.parked.push([rnd() < 0.55 ? 0 : 1, mtx(x, 0.0, z, yaw + (rnd() < 0.5 ? Math.PI : 0) + R(-0.04, 0.04)), pick(CC)]); }
 }
 const WIREG = new THREE.BoxGeometry(1, 1, 1);
 function wire(P, ax, ay, az, bx, by, bz, sag) {
@@ -489,7 +472,7 @@ function wire(P, ax, ay, az, bx, by, bz, sag) {
     P.geo(WIREG, new THREE.Matrix4().compose(a.clone().add(c).multiplyScalar(0.5), q, V3(0.04, 0.04, L)), '#151515'); }
 }
 function wires() {
-  for (const e of WD.edges) { const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || a.x > 0 || b.x > 0 || a.x === b.x) continue;
+  for (const e of WD.edges) { const { a, b } = e; if (e.kind !== 'road' || a.zone !== 'masr' || a.x > 0 || b.x > 0 || a.x === b.x || a.z < WD.CITYN) continue;
     for (let k = 0, n = RI(1, 3); k < n; k++) { const x = R(Math.min(a.x, b.x) + 12, Math.max(a.x, b.x) - 12); wire(B('plain', x, a.z).b, x, R(6.5, 9), a.z - 7.2, x + R(-4, 4), R(6.5, 9), a.z + 7.2, R(0.5, 1.1)); } }
 }
 
@@ -573,16 +556,54 @@ function flushInst(scene) {
     lounge: [up(new THREE.BoxGeometry(0.7, 0.3, 1.9)), new THREE.MeshLambertMaterial()],
     lampP: [lampPole, new THREE.MeshLambertMaterial()],
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
-    parked: [parkedCarGeo('old'), PARKED_M],
-    parked2: [parkedCarGeo('sedan'), PARKED_M],
+    dune: [new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial()],
   };
+  // one InstancedMesh per prop kind per 450 m cell, so whole cells drop out of the frustum (and the shadow pass)
   for (const k in INST) {
-    const list = INST[k], [g, m] = D[k];
-    const im = new THREE.InstancedMesh(g, m, list.length);
-    list.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(c)); });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.castShadow = k !== 'lampB' && k !== 'chair'; im.receiveShadow = false;
-    scene.add(im); if (k === 'lampB') WD.lamps = m;
+    const [g, m] = D[k], cells = {};
+    for (const it of INST[k]) { const e = it[0].elements, key = Math.floor(e[12] / 450) + ':' + Math.floor(e[14] / 450); (cells[key] || (cells[key] = [])).push(it); }
+    for (const key in cells) {
+      const list = cells[key], im = new THREE.InstancedMesh(g, m, list.length);
+      list.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(c)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
+      im.castShadow = k !== 'lampB' && k !== 'chair'; im.receiveShadow = false;
+      scene.add(im);
+    }
+    if (k === 'lampB') WD.lamps = m;
+  }
+}
+
+// Parked cars: all of them in one BatchedMesh (one multi-draw, culled per car). Cars near the camera use the
+// full body, the rest a low-detail one; updateParked swaps them as the camera moves.
+function parkedBatch(scene) {
+  const G = []; for (const k of ['old', 'sedan']) { const hi = parkedCarGeo(k); G.push(hi, parkedCarGeo(k, true), proxyCarGeo(hi)); }
+  let nv = 0; for (const g of G) nv += g.attributes.position.count;
+  const bm = new THREE.BatchedMesh(WD.parked.length, nv, 0, PARKED_M); bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false;
+  const gid = G.map(g => bm.addGeometry(g)), c = new THREE.Color();
+  WD.parkedLOD = { bm, gid, list: WD.parked.map(([k, m, col]) => { const id = bm.addInstance(gid[k * 3 + 2]); bm.setMatrixAt(id, m); bm.setColorAt(id, c.set(col)); const e = new THREE.Vector3().setFromMatrixPosition(m); return { id, k, x: e.x, z: e.z, lv: 2, on: true }; }) };
+  scene.add(bm);
+}
+// level 0 (full) under ~45 m, 1 (reduced) under ~110 m, 2 (boxes) beyond; hidden past the fog
+function updateParked(cx, cz, far) {
+  const L = WD.parkedLOD; if (!L) return;
+  for (const p of L.list) {
+    const d = Math.hypot(p.x - cx, p.z - cz), h = 6, lv = d < (p.lv === 0 ? 45 + h : 45) ? 0 : d < (p.lv <= 1 ? 110 + h : 110) ? 1 : 2, on = d < far;
+    if (lv !== p.lv) { p.lv = lv; L.bm.setGeometryIdAt(p.id, L.gid[p.k * 3 + lv]); }
+    if (on !== p.on) { p.on = on; L.bm.setVisibleAt(p.id, on); }
+  }
+}
+// Static scenery past the fog is skipped entirely (the far plane stays long for the skyline landmarks).
+function distanceCull(cx, cz, far) {
+  for (const [o, x, z, r] of WD.cullList) o.visible = Math.hypot(x - cx, z - cz) - r < far;
+}
+function buildCullList(scene) {
+  WD.cullList = [];
+  for (const o of scene.children) {
+    if (!(o.isMesh || o.isInstancedMesh) || o.isBatchedMesh || o.isSkinnedMesh || o.material.fog === false || !o.geometry) continue;
+    if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const bs = (o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere).clone().applyMatrix4(o.matrixWorld);
+    if (bs.radius > 600) continue; // ground, sea, river
+    WD.cullList.push([o, bs.center.x, bs.center.z, bs.radius]);
   }
 }
 
@@ -595,18 +616,16 @@ function buildWorld(scene) {
   plane(scene, 35, 100, -398, 400, 0, '#bcae91');
   plane(scene, 100, 446, -398, -370, 0, '#bcae91');
   plane(scene, 100, 446, -370, 400, -0.01, '#9fbf7a');
-  plane(scene, -446, 446, -441, -398, 0, '#ecd8a8');
-  plane(scene, -3000, 3000, -3000, -440, 0.04, null, MAT.sea);
-  plane(scene, -35, 35, -440, 1400, 0.05, null, MAT.nile);
+  plane(scene, -446, -35, -446, -398, 0, '#ab9a7f');
+  plane(scene, -35, 35, NC.SHORE - 1, 1400, 0.05, null, MAT.nile);
   // river banks + promenades
   for (const s of [-1, 1]) {
     for (let z = -398; z < 400; z += 80) { const z2 = Math.min(400, z + 80), cz = (z + z2) / 2; B('plain', s * 36, cz).b.box(s * 36.2, -0.3, cz, 2.4, 0.9, z2 - z, '#b5a88f'); }
     for (let z = -380; z < 395; z += 26) if (!WD.BR.some(b => Math.abs(z - b) < 14)) palm(s * 38.8, z, 0.85);
   }
-  // Nile & sea colliders, world bounds
-  for (const [a, b] of [[-441, -398], [-382, -8], [8, 202], [218, 1400]]) COL.box(-35, 35, a, b, 0.5, { water: 1 });
-  COL.box(-3000, 3000, -3000, -441, 0.5, { water: 1 });
-  COL.box(-3000, -447, -3000, 3000, 50); COL.box(447, 3000, -3000, 3000, 50); COL.box(-3000, 3000, 402, 3000, 50);
+  // Nile colliders, world bounds (the sea and the coast's own bounds are in coast.js)
+  for (const [a, b] of [[NC.SHORE, -398], [-382, -8], [8, 202], [218, 1400]]) COL.box(-35, 35, a, b, 0.5, { water: 1 });
+  COL.box(-3000, -447, -447, 3000, 50); COL.box(447, 3000, -3000, 3000, 50); COL.box(-3000, 3000, 402, 3000, 50);
   // roads
   for (const e of WD.edges) {
     const { a, b } = e; if (e.kind === 'bridge') continue;
@@ -630,8 +649,9 @@ function buildWorld(scene) {
     masrBlock(scene, x0, x1, z0, z1, specials[i + ',' + j] || (j === zs.length - 2 ? 'edge' : null));
     if (i === 3 && j === 5) WD.station = { x0, x1, z0, z1 };
   }
-  // west edge: unfinished brick sprawl beyond the last road
+  // west edge: unfinished brick sprawl beyond the last road; north of Rod El Farag Axis: El Warraq
   for (let j = 0; j < zs.length - 1; j++) masrBlock(scene, -445, -407, zs[j] + 7, zs[j + 1] - 7, 'edge');
+  for (let i = 0; i < WD.RXM.length - 1; i++) masrBlock(scene, WD.RXM[i] + hwOf(WD.RXM[i]), WD.RXM[i + 1] - hwOf(WD.RXM[i + 1]), -440, WD.ZS[0] - 7, 'edge');
   // promenade west
   sidewalk(-42, -37.5, -382, 395, '#cfc5b0', false);
   // ahwa furniture (north sidewalk of block 4,6)
@@ -642,14 +662,13 @@ function buildWorld(scene) {
   const cart = (x, z, c, label) => { const P = B('plain', x, z).b; P.box(x, 0.15, z, 2.4, 1.0, 1.2, c); P.box(x, 1.15, z, 2.6, 0.08, 1.4, '#eeeeee'); for (const s of [-1, 1]) P.box(x + s * 1.2, 1.15, z, 0.06, 1.2, 0.06, '#555'); P.box(x, 2.35, z, 2.8, 0.1, 1.6, '#c8102e'); COL.box(x - 1.2, x + 1.2, z - .6, z + .6, 1.2); sign(scene, label, '#ffffff', '#c8102e', x, 1.95, z + 0.75, 0, 2.4, 0.6); };
   cart(-150, 8.8, '#f2c14e', 'كشري'); WD.pos.koshary = { x: -150, z: 10.8 };
   cart(-100, -9.2, '#2a7d4f', 'فول وطعمية'); WD.pos.foul = { x: -100, z: -11.2 };
-  cart(-200, -404, '#7a5a3a', 'درة');
   B('plain', -225, 10).b.box(-225, 0.15, 9.5, 4, 2.6, 2, '#d8c9a8'); COL.box(-227, -223, 8.5, 10.5, 2.6); sign(scene, 'عيش مدعم', '#d8c9a8', '#7a1010', -225, 2.2, 8.45, Math.PI, 3.6, 0.8); WD.pos.bread = { x: -225, z: 6.8 };
   WD.pos.station = { x: -155, z: -12 };
   WD.pos.hospital = { x: -225, z: 202 };
   WD.pos.omhassan = { x: -238, z: 8.2 }; WD.pos.abusamir = { x: -300, z: 131 }; WD.pos.soheir = { x: -165, z: 219 }; WD.pos.reda = { x: -345, z: -61 };
   WD.pos.bridge = { x: 0, z: 0 };
   WD.pos.spawn = { x: -70, z: 9.5 };
-  cornicheEast(scene); compound(scene); beaches(scene);
+  cornicheEast(scene); compound(scene); northCoast(scene);
   // pick the delivery villa (Villa 17): first villa in lot (2,3)
   WD.villa17 = WD.villas.find(v => v.x > 247 && v.x < 343 && v.z > 157 && v.z < 293) || WD.villas[16];
   sign(scene, 'VILLA 17', '#ffffff', '#0f3d2e', WD.villa17.door.x, 2.6, WD.villa17.door.z - WD.villa17.face * 1.5 + WD.villa17.face * 0.05, WD.villa17.face > 0 ? 0 : Math.PI, 2.6, 0.7);
@@ -669,20 +688,26 @@ function buildWorld(scene) {
   const cm = (geo, x, y, z) => { const m = new THREE.Mesh(geo, cit); m.position.set(x, y, z); CG.add(m); };
   cm(new THREE.BoxGeometry(260, 60, 120), 0, 30, 0); cm(new THREE.BoxGeometry(90, 40, 90), 0, 80, 0); cm(new THREE.SphereGeometry(42, 20, 10, 0, 6.3, 0, 1.6), 0, 100, 0);
   for (const s of [-1, 1]) { cm(new THREE.SphereGeometry(22, 14, 8, 0, 6.3, 0, 1.6), s * 50, 100, 0); cm(new THREE.CylinderGeometry(4, 5, 150, 8), s * 52, 135, 52); cm(new THREE.ConeGeometry(5, 26, 8), s * 52, 223, 52); }
-  lamps(); flushInst(scene);
+  lamps(); flushInst(scene); parkedBatch(scene);
   makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
   const CAST = { plaster: 1, classic: 1, brick: 1, glass: 1, villa: 1, plain: 1 };
   for (const k in BATCH) { const { kind, b } = BATCH[k]; if (!b.p.length) continue; const m = b.mesh(MAT[kind], !!CAST[kind]); if (kind === 'neon') m.receiveShadow = false; scene.add(m); }
+  scene.updateMatrixWorld(true); buildCullList(scene);
   buildMinimap();
 }
 
-// ---------- minimap prerender: 1px = 1m, world [-500,500] ----------
+// ---------- map prerender: 1px = 1m over the whole playable country, Cairo to the coast ----------
+const MAPB = { x0: -1460, z0: -1720, w: 1990, h: 2240 };
 function buildMinimap() {
-  const c = mkCanvas(1000, 1000), g = c.getContext('2d'), X = x => x + 500, Z = z => z + 500;
+  const c = mkCanvas(MAPB.w, MAPB.h), g = c.getContext('2d'), X = x => x - MAPB.x0, Z = z => z - MAPB.z0;
   const rect = (x0, x1, z0, z1, col) => { g.fillStyle = col; g.fillRect(X(x0), Z(z0), x1 - x0, z1 - z0); };
-  rect(-500, 500, -500, 500, '#d9bf8f');
-  rect(-446, -35, -398, 400, '#b4a58b'); rect(35, 100, -398, 400, '#c4b799'); rect(100, 446, -398, -370, '#c4b799'); rect(100, 446, -370, 370, '#93bf72');
-  rect(-446, 446, -441, -398, '#efdcaa'); rect(-500, 500, -500, -441, '#4aa9c0'); rect(-35, 35, -441, 500, '#3f97a8');
+  rect(MAPB.x0, MAPB.x0 + MAPB.w, MAPB.z0, MAPB.z0 + MAPB.h, '#d9bf8f');
+  rect(NC.DELTA, 446, NC.SHORE, -446, '#97b56d');
+  rect(-446, -35, -446, 400, '#b4a58b'); rect(35, 100, -398, 400, '#c4b799'); rect(100, 446, -398, -370, '#c4b799'); rect(100, 446, -370, 370, '#93bf72');
+  rect(NC.WEST, NC.ALEX, NC.SHORE, NC.RZ - 7, '#efdcaa'); rect(NC.EVIL[0], NC.EVIL[1], NC.SHORE, NC.WALLZ, '#f7efdf'); rect(NC.EVIL[0], NC.EVIL[1], NC.RZ + 10, NC.RZ + 89, '#a9cc86');
+  rect(NC.ALEX, NC.DELTA - 10, NC.SHORE, -1035, '#b9ac93');
+  g.fillStyle = '#82ad5c'; for (const [x, z, r] of WD.farms || []) { g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill(); }
+  rect(MAPB.x0, MAPB.x0 + MAPB.w, MAPB.z0, NC.SHORE, '#4aa9c0'); rect(-35, 35, NC.SHORE, 520, '#3f97a8');
   g.strokeStyle = '#5a5752'; g.lineCap = 'square';
   for (const e of WD.edges) { g.lineWidth = e.a.x === e.b.x ? 2 * hwOf(e.a.x) : 14; g.beginPath(); g.moveTo(X(e.a.x), Z(e.a.z)); g.lineTo(X(e.b.x), Z(e.b.z)); g.stroke(); }
   const cols = { brick: '#a4583a', masr: '#9b8c74', villa: '#f6f2e9', glass: '#7fb2d4', wall: '#f1e6cc' };

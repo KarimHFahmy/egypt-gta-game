@@ -33,7 +33,7 @@ async function init() {
   scene.add(sun); scene.add(sun.target);
   setupPost(renderer);
   buildWorld(scene);
-  setActorEnv(makeEnvMap(renderer));
+  setActorEnv(makeEnvMap(renderer)); initFarTraffic(scene);
   clock = new THREE.Timer(); clock.connect(document);
   spawnAll();
   makeBlobs(scene, 160);
@@ -87,7 +87,7 @@ function spawnAll() {
   const v17 = WD.villa17.door; npc('nour', { hair: '#6b4423', long: true, glasses: true, shirt: '#ffd1dc', pants: '#ffffff', bag: '#c8a27a', skin: '#c58a5c' }, v17.x + 1.2, v17.z, WD.villa17.face > 0 ? 0 : Math.PI);
   npc('yasmine', { hair: '#b08850', long: true, glasses: true, shirt: '#ffffff', pants: '#e8e3d3', skin: '#d6a27a' }, W.club.x, W.club.z - 1.5, 0);
   const guard = { shirt: '#1f1f1f', pants: '#1f1f1f', hair: '#111', glasses: true };
-  npc('guard_main', guard, 103.5, -10.5, -Math.PI / 2); npc('guard_service', guard, 103.5, 140, -Math.PI / 2); npc('guard_sahel', guard, 271, -401.5, 0);
+  npc('guard_main', guard, 103.5, -10.5, -Math.PI / 2); npc('guard_service', guard, 103.5, 140, -Math.PI / 2); npc('guard_sahel', guard, NC.GATE - 9, NC.WALLZ - 3.5, 0);
   // markers
   makeMarkers();
 }
@@ -114,8 +114,9 @@ function aiIdeal(v) {
 }
 function relocatePed(p, any) {
   const cands = [];
-  for (const r of WD.pedRects) { const cx = clamp(P.pos.x, r.x0, r.x1), cz = clamp(P.pos.z, r.z0, r.z1), d = Math.hypot(cx - P.pos.x, cz - P.pos.z); if (d < 140 && (any || d > 35)) cands.push(r); }
-  for (const a of WD.wander) { const cx = clamp(P.pos.x, a.x0, a.x1), cz = clamp(P.pos.z, a.z0, a.z1), d = Math.hypot(cx - P.pos.x, cz - P.pos.z); if (d < 120 && (any || d > 25)) for (let k = 0; k < 4 * a.n; k++) cands.push(a); }
+  // big areas (beaches, long promenades) can hold the player and still take a new walker out of sight
+  for (const r of WD.pedRects) { const cx = clamp(P.pos.x, r.x0, r.x1), cz = clamp(P.pos.z, r.z0, r.z1), d = Math.hypot(cx - P.pos.x, cz - P.pos.z); if (d < 140 && (any || d > 35 || r.x1 - r.x0 + r.z1 - r.z0 > 160)) cands.push(r); }
+  for (const a of WD.wander) { const cx = clamp(P.pos.x, a.x0, a.x1), cz = clamp(P.pos.z, a.z0, a.z1), d = Math.hypot(cx - P.pos.x, cz - P.pos.z); if (d < 120 && (any || d > 25 || (a.x1 - a.x0) * (a.z1 - a.z0) > 6000)) for (let k = 0; k < 4 * a.n; k++) cands.push(a); }
   if (!cands.length) { p.g.visible = false; p.parked = true; return; }
   const r = mpick(cands), zone = r.zone === 'egypt' ? 'egypt' : 'masr';
   if (zone !== p.zone) { scene.remove(p.g); const n = new Ped(scene, zone); Object.assign(p, { zone, p: n.p, g: n.g }); }
@@ -182,6 +183,7 @@ function bindInput() {
   $('pRestart').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); };
   $('btnPause').onclick = () => setPause(!G.paused); $('btnLang').onclick = () => toggleLang();
   $('mapClose').onclick = () => toggleMap(false);
+  $('bm').onclick = () => { G.mapView = G.mapView === 'cairo' ? 'coast' : 'cairo'; drawBigMap(); };
   $('dlg').addEventListener('click', e => { if (!e.target.closest('button')) advance(); });
   $('endKeep').onclick = () => { $('end').hidden = true; setPause(false); };
 }
@@ -320,15 +322,15 @@ const MIS = {
             { ar: 'شكرًا، أنا عندي شغلي', en: 'Thanks, I have my own work', fn() { G.flags.declined = true; shift(-5); }, then: [D('nour', 'Okay, so random. Bye!', 'Okay, so random. Bye!')] },
           ]),
         ], () => { earn(45); next(); }); } },
-    ] },
+    ], end() { toast(L.lang === 'ar' ? 'الساحل فتح! اطلع على الطريق الصحراوي (آخر الطريق الدائري شمال) أو خد أتوبيس الساحل من موقف الدقي' : 'The Sahel is open! Take the Desert Road (the Ring Road, heading north) or the Sahel bus from the Dokki station', 5.5); } },
 
   m4: { title: { ar: 'الساحل الطيب والساحل الشرير', en: 'Good Sahel, Evil Sahel' }, giver: 'sayed', req: ['m3'],
-    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel, the old North Coast! Umbrella for fifty, charcoal corn.'),
-      D('sayed', 'اللي ورا السور الأبيض ده؟ الساحل الشرير… سيدي عبد الرحمن. بيقولوا الكوباية هناك بمرتبي.', 'Behind that white wall? Evil Sahel. Sidi Abdel Rahman. They say one drink there costs my salary.'),
+    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب: العجمي، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel: Agami, the old North Coast! Umbrella for fifty, charcoal corn.'),
+      D('sayed', 'كمّل على الساحلي غرب، بعد العلمين، لحد السور الأبيض. ده الساحل الشرير… سيدي عبد الرحمن. بيقولوا الكوباية هناك بمرتبي.', 'Keep going west on the coastal road, past El Alamein, to the white wall. That\'s Evil Sahel… Sidi Abdel Rahman. They say one drink there costs my salary.'),
       D('sayed', 'عايز تدخل؟ يا ترفع عداد الـ Egypt بتاعك، يا تيجي بعربية فخمة… يا تعمل زي ما كنا بنعمل زمان: تمشي جنب المية. بس ماتقولش إني قلتلك.', 'Want in? Raise your Egypt meter, or show up in a fancy car… or do what we did back in the day: walk along the waterline. You didn\'t hear it from me.')],
     steps: [
-      { txt: { ar: 'روح بوابة الساحل الشرير', en: 'Go to the Evil Sahel gate' }, at: { x: 280, z: -392 }, r: 10, act: 'reach' },
-      { txt: { ar: 'ادخل النادي: عداد Egypt ٧٥+، أو جيب فخم، أو من عند المية', en: 'Get inside: Egypt meter 75+, a luxury SUV, or the waterline' }, at: { x: 280, z: -410 }, r: 6, act: 'cond', check: () => P.pos.z < WD.BEACH - 1.5 && P.pos.x > 121 },
+      { txt: { ar: 'روح بوابة الساحل الشرير', en: 'Go to the Evil Sahel gate' }, at: { x: NC.GATE, z: NC.WALLZ + 8 }, r: 10, act: 'reach' },
+      { txt: { ar: 'ادخل النادي: عداد Egypt ٧٥+، أو جيب فخم، أو من عند المية', en: 'Get inside: Egypt meter 75+, a luxury SUV, or the waterline' }, at: { x: NC.GATE, z: NC.WALLZ - 12 }, r: 6, act: 'cond', check: () => P.pos.z < NC.WALLZ - 1.5 && P.pos.x > NC.EVIL[0] && P.pos.x < NC.EVIL[1] },
       { txt: { ar: 'كلّم ياسمين عند الـ DJ [E]', en: 'Talk to Yasmine by the DJ booth [E]' }, at: () => WD.pos.club, r: 4, act: 'e',
         done(next) { dialog([
           D('yasmine', 'Heyyy, who\'s this? Enta men Zayed wala Tagamo3?', 'Heyyy, who\'s this? Are you from Zayed or New Cairo?'),
@@ -432,10 +434,23 @@ function candidates() {
     if (G.done.includes('m2') && near(G.npcs.hamada.pos, 4)) out.push({ label: L.lang === 'ar' ? `وردية ميكروباص (+${egp(G.flags.generous ? 210 : 90)})` : `Microbus shift (+${egp(G.flags.generous ? 210 : 90)})`, fn: jobBus });
     if (G.done.includes('m3') && near(WD.pos.koshary, 4)) out.push({ label: L.lang === 'ar' ? 'دليفري لـ Egypt (+٤٥)' : 'Delivery to Egypt (+45)', fn: jobDelivery });
   }
+  if (!P.vehicle && !MS.busy) for (const [k, to] of [['busCairo', 'busSahel'], ['busSahel', 'busCairo']]) if (near(WD.pos[k], 3.5)) {
+    const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← العجمي' : 'Sahel bus → Agami') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
+  }
   if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
   return out;
 }
 function interact() { const c = candidates()[0]; if (c) c.fn(); }
+// the long-distance bus: three hours of the Desert Road in one cut
+function takeBus(to, p) {
+  if (G.money < p) { toast(L.lang === 'ar' ? 'الفلوس مش مكفية' : 'Not enough money', 2.5, 'bad'); return; }
+  spend(p); const d = WD.pos[to]; P.pos.set(d.x, groundY(d.x, d.z) + 0.15, d.z); P.yaw = camYaw = to === 'busSahel' ? Math.PI : 0;
+  G.dayT = (G.dayT + 0.12) % 1; if (G.dayT < 0.12) G.day++;
+  for (const v of G.vehicles) if (v.ai) placeAI(v, false);
+  for (const q of G.peds) relocatePed(q, true);
+  EXs = hazeAt(d.x, d.z);
+  toast(to === 'busSahel' ? (L.lang === 'ar' ? 'تلات ساعات أتوبيس على الصحراوي… وصلت العجمي.' : 'Three hours on the Desert Road later… Agami.') : (L.lang === 'ar' ? 'تلات ساعات… ورجعت زحمة الدقي.' : 'Three hours later… back in Dokki traffic.'), 4);
+}
 function nearestVehicle() {
   let best = null, bd = 1e9;
   for (const v of G.vehicles) { if (v === G.police) continue; const d = Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) - v.cr; if (d < 2.6 && d < bd) { bd = d; best = v; } }
@@ -684,7 +699,7 @@ function dust(p, n) {
 function puffs(dt) { for (const s of PUFF) { if (s.t <= 0) continue; s.t -= dt * 1.2; s.sp.position.addScaledVector(s.v, dt); const k = 1 - s.t; s.sp.scale.setScalar(0.8 + k * 3); s.sp.material.opacity = Math.max(0, s.t) * 0.5; if (s.t <= 0) s.sp.visible = false; } }
 
 // ---------- world update ----------
-let tick = 0, chatT = 3;
+let tick = 0, chatT = 3, frameN = 0;
 function worldUpdate(dt) {
   G.time += dt; tick++;
   // day / inflation
@@ -712,7 +727,9 @@ function worldUpdate(dt) {
   gates(dt);
   // zones
   const z = zoneAt(P.pos.x, P.pos.z);
-  if (z !== G.zone) { if (G.zone !== null || true) { const m = ZONE_MSG[z]; banner(tr(m[0]), tr(m[1])); } G.zone = z; }
+  const rg = regionAt(P.pos.x, P.pos.z) || z;
+  if (rg !== G.region) { const m = REGION_MSG[rg] || ZONE_MSG[z]; if (rg !== 'coast') banner(tr(m[0]), tr(m[1])); G.region = rg; }
+  G.zone = z;
   shiftPassive(z === 'egypt' ? dt * 0.06 : z === 'masr' ? -dt * 0.03 : 0);
   // health
   if (G.time - G.hurtT > 4) G.health = Math.min(100, G.health + dt * 1.2);
@@ -754,13 +771,15 @@ function gates(dt) {
 
 // ---------- lighting / sky ----------
 const SHADOW_R = 70;
+let EXs = 0;
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C('#3f86cf'), dayHzM: C('#e9d3ab'), dayHzE: C('#cfe6f6'), setTop: C('#3a4a8a'), setHz: C('#f59a52'), nightTop: C('#04070f'), nightHz: C('#141c33'),
   sunDay: C('#fff2dc'), sunSet: C('#ff9a4d'), moon: C('#9fb6ff'), hemiDay: C('#fdf3e3'), hemiNight: C('#2a3a66'), gndDay: C('#8f7756'), gndNight: C('#1a1712') };
 const _sd = new THREE.Vector3(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lighting() {
   const t = G.dayT, el = Math.sin((t - 0.25) * Math.PI * 2), day = clamp(el * 2.6 + 0.25, 0, 1), dusk = clamp(1 - Math.abs(el) * 4, 0, 1), night = 1 - day;
-  const ex = clamp((cam.position.x + 40) / 160, 0, 1); // 0: Masr dust haze, 1: Egypt clear air
+  EXs += (hazeAt(cam.position.x, cam.position.z) - EXs) * (Math.abs(hazeAt(cam.position.x, cam.position.z) - EXs) > 0.5 ? 1 : 0.03);
+  const ex = EXs; // 0: Masr dust haze, 1: Egypt clear air
   const hzDay = SKY.dayHzM.clone().lerp(SKY.dayHzE, ex);
   const top = SKY.nightTop.clone().lerp(SKY.dayTop, day).lerp(SKY.setTop, dusk * 0.55), hz = SKY.nightHz.clone().lerp(hzDay, day).lerp(SKY.setHz, dusk * 0.75);
   scene.fog.color.copy(hz); scene.fog.near = lerp(45, 130, ex); scene.fog.far = lerp(420, 760, ex) * (0.62 + 0.38 * day);
@@ -787,7 +806,7 @@ function lighting() {
   if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark));
   if (RD.pools) RD.pools.material.opacity = dark * 0.3;
   MAT.neon.color.setScalar(lerp(0.7, 3.2, dark));
-  lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2;
+  lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2; LOD_U.uHead.value = lightM.emissiveIntensity; LOD_U.uTail.value = tailM.emissiveIntensity;
   // grade: warm dusty Masr, clean saturated Egypt, cool nights
   if (RD.grade) { const u = RD.grade.uniforms;
     u.tint.value.set(lerp(1.05, 0.99, ex) * lerp(1, 0.92, night), 1.0, lerp(0.93, 1.03, ex) * lerp(1, 1.1, night)); u.sat.value = lerp(1.0, 1.16, ex) * lerp(1, 0.9, night); u.vig.value = 0.3 + 0.12 * night; }
@@ -799,7 +818,7 @@ function lighting() {
 function placeName(x, z) {
   const A = L.lang === 'ar' ? 0 : 1, d = districtAt(x, z); let best = null, bd = 14;
   const near = (tab, v, key) => { for (const k in tab) { const dd = Math.abs(+k - v); if (dd < bd) { bd = dd; best = tab[k]; } } };
-  if (z > WD.BEACH && x < -35) { near(STREETS.x, x); near(STREETS.z, z); }
+  if (z > WD.CITYN && x < -35) { near(STREETS.x, x); near(STREETS.z, z); }
   else if (x > 35 && x < 100) { if (Math.abs(x - 50) < 12) best = STREETS.x[50]; for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
   else if (x > -35 && x <= 35) { for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
   else if (d[1].startsWith('Fifth')) { const sx = {}; for (const k of WD.CX) sx[k] = STREETS.x[k]; near(sx, x); near(STREETS.zE, z); }
@@ -850,13 +869,13 @@ function markerList() {
   return out;
 }
 function minimap() {
-  const cv = $('mm'), S = cv.width, g = cv.getContext('2d'), view = 260, x0 = P.pos.x + 500 - view / 2, z0 = P.pos.z + 500 - view / 2;
+  const cv = $('mm'), S = cv.width, g = cv.getContext('2d'), view = P.vehicle && Math.abs(P.vehicle.speed) > 18 ? 360 : 260, x0 = P.pos.x - MAPB.x0 - view / 2, z0 = P.pos.z - MAPB.z0 - view / 2;
   g.save(); g.clearRect(0, 0, S, S); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.clip();
   g.fillStyle = '#d9bf8f'; g.fillRect(0, 0, S, S);
   g.drawImage(WD.mapCanvas, x0, z0, view, view, 0, 0, S, S);
   const k = S / view, R0 = S / 2 - 10;
   for (const m of markerList()) {
-    let px = (m.x + 500 - x0) * k - S / 2, py = (m.z + 500 - z0) * k - S / 2; const d = Math.hypot(px, py);
+    let px = (m.x - MAPB.x0 - x0) * k - S / 2, py = (m.z - MAPB.z0 - z0) * k - S / 2; const d = Math.hypot(px, py);
     if (d > R0) { px *= R0 / d; py *= R0 / d; }
     g.fillStyle = m.c; g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.arc(S / 2 + px, S / 2 + py, m.big ? 7 : 5, 0, 7); g.fill(); g.stroke();
   }
@@ -866,30 +885,41 @@ function minimap() {
   g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.stroke();
   g.fillStyle = '#fff'; g.font = 'bold 22px Cairo, sans-serif'; g.textAlign = 'center'; g.fillText(L.lang === 'ar' ? 'ش' : 'N', S / 2, 26);
 }
+// the big map has two sheets: Greater Cairo, and the road to the North Coast. Click to switch.
+const MAPV = { cairo: { x0: -500, z0: -500, s: 1000 }, coast: { x0: -1400, z0: -1440, s: 1200 } };
 function toggleMap(v) {
   G.map = v; $('bigmap').hidden = !v; if (!v) return;
   if (document.pointerLockElement) document.exitPointerLock();
-  const cv = $('bm'), S = cv.width, g = cv.getContext('2d'), k = S / 1000;
-  g.drawImage(WD.mapCanvas, 0, 0, S, S);
-  g.font = `bold ${Math.round(S / 26)}px Lalezar, Cairo, sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)';
-  const lab = (t, x, z, c = '#fff') => { g.fillStyle = c; g.strokeText(t, (x + 500) * k, (z + 500) * k); g.fillText(t, (x + 500) * k, (z + 500) * k); };
-  const A = L.lang === 'ar';
-  g.save(); g.font = `${Math.round(S / 24)}px Lalezar, Cairo, sans-serif`; g.globalAlpha = 0.55; lab(A ? 'مصر' : 'MASR', -240, 140, '#ffe7a8'); lab('EGYPT', 270, -60, '#e6f6ff'); g.restore();
+  G.mapView = P.pos.z < -560 ? 'coast' : 'cairo'; drawBigMap();
+}
+function drawBigMap() {
+  const cv = $('bm'), S = cv.width, g = cv.getContext('2d'), V = MAPV[G.mapView], k = S / V.s, A = L.lang === 'ar';
+  const X = x => (x - V.x0) * k, Z = z => (z - V.z0) * k;
+  g.fillStyle = '#d9bf8f'; g.fillRect(0, 0, S, S);
+  g.drawImage(WD.mapCanvas, V.x0 - MAPB.x0, V.z0 - MAPB.z0, V.s, V.s, 0, 0, S, S);
+  g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)';
+  const lab = (t, x, z, c = '#fff') => { g.fillStyle = c; g.strokeText(t, X(x), Z(z)); g.fillText(t, X(x), Z(z)); };
+  if (G.mapView === 'cairo') { g.save(); g.font = `${Math.round(S / 24)}px Lalezar, Cairo, sans-serif`; g.globalAlpha = 0.55; lab(A ? 'مصر' : 'MASR', -240, 140, '#ffe7a8'); lab('EGYPT', 270, -60, '#e6f6ff'); g.restore(); }
   g.save(); g.font = `bold ${Math.round(S / 44)}px Cairo, sans-serif`;
-  for (const [x, z, n] of MAP_LABELS) lab(A ? n[0] : n[1], x, z, '#fff');
-  g.font = `600 ${Math.round(S / 62)}px Cairo, sans-serif`; g.lineWidth = 3;
-  for (const zz of [-140, 0, 210, 350]) lab(STREETS.z[zz][A ? 0 : 1], -300, zz - 9, '#ffe9b0');
-  for (const xx of [-190, -260]) { g.save(); g.translate((xx + 500) * k - 8, (-250 + 500) * k); g.rotate(-Math.PI / 2); g.strokeText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.fillStyle = '#ffe9b0'; g.fillText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.restore(); }
-  for (const bz of WD.BR) lab(STREETS.bridge[bz][A ? 0 : 1], 0, bz - 12, '#cfeaff');
+  for (const [x, z, n] of [...MAP_LABELS, ...COAST_LABELS]) lab(A ? n[0] : n[1], x, z, '#fff');
+  if (G.mapView === 'cairo') {
+    g.font = `600 ${Math.round(S / 62)}px Cairo, sans-serif`; g.lineWidth = 3;
+    for (const zz of [-140, 0, 210, 350]) lab(STREETS.z[zz][A ? 0 : 1], -300, zz - 9, '#ffe9b0');
+    for (const xx of [-190, -260]) { g.save(); g.translate(X(xx) - 8, Z(-250)); g.rotate(-Math.PI / 2); g.strokeText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.fillStyle = '#ffe9b0'; g.fillText(STREETS.x[xx][A ? 0 : 1], 0, 0); g.restore(); }
+    for (const bz of WD.BR) lab(STREETS.bridge[bz][A ? 0 : 1], 0, bz - 12, '#cfeaff');
+    lab(A ? '↑ الساحل الشمالي' : '↑ North Coast', NC.DX, -470, '#ffe9b0');
+  } else lab(A ? '↓ القاهرة' : '↓ Cairo', NC.DX + 70, -400, '#ffe9b0');
   g.restore();
   const used = [];
   for (const m of markerList()) {
-    g.fillStyle = m.c; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc((m.x + 500) * k, (m.z + 500) * k, m.big ? 10 : 7, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = m.c; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc(X(m.x), Z(m.z), m.big ? 10 : 7, 0, 7); g.fill(); g.stroke();
     if (!m.id) continue;
-    let lz = m.z - 18; while (used.some(u => Math.abs(u.x - m.x) < 120 && Math.abs(u.z - lz) < 24)) lz -= 24; used.push({ x: m.x, z: lz });
-    g.save(); g.font = `bold ${Math.round(S / 40)}px Cairo, sans-serif`; lab(tr(MIS[m.id].title), m.x, lz, '#00e0c6'); g.restore();
+    let lz = m.z - 18 * V.s / 1000; while (used.some(u => Math.abs(u.x - m.x) < 120 && Math.abs(u.z - lz) < 24 * V.s / 1000)) lz -= 24 * V.s / 1000; used.push({ x: m.x, z: lz });
+    g.save(); g.font = `bold ${Math.round(S / 40)}px Cairo, sans-serif`; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)'; lab(tr(MIS[m.id].title), m.x, lz, '#00e0c6'); g.restore();
   }
-  g.save(); g.translate((P.pos.x + 500) * k, (P.pos.z + 500) * k); g.rotate(Math.PI - (P.vehicle ? P.vehicle.yaw : P.yaw)); g.fillStyle = '#fff'; g.strokeStyle = '#c8102e'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 11); g.lineTo(0, 5); g.lineTo(-11, 11); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.save(); g.translate(X(P.pos.x), Z(P.pos.z)); g.rotate(Math.PI - (P.vehicle ? P.vehicle.yaw : P.yaw)); g.fillStyle = '#fff'; g.strokeStyle = '#c8102e'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 11); g.lineTo(0, 5); g.lineTo(-11, 11); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.save(); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, S - 44, S, 44); g.fillStyle = '#fff'; g.font = `600 ${Math.round(S / 46)}px Cairo, sans-serif`; g.textAlign = 'center';
+  g.fillText(G.mapView === 'cairo' ? (A ? 'القاهرة والجيزة · اضغط على الخريطة: الساحل الشمالي' : 'Cairo & Giza · click the map for the North Coast') : (A ? 'الطريق للساحل الشمالي · اضغط على الخريطة: القاهرة' : 'The road to the North Coast · click the map for Cairo'), S / 2, S - 15); g.restore();
 }
 
 // ---------- ending ----------
@@ -952,11 +982,13 @@ function loop() {
     MK.target.g.visible = false; MK.givers.forEach(m => m.g.visible = false); MK.shops.forEach(m => m.g.visible = false);
     if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s && !MS.busy) { const t = stepTarget(s); placeMk(MK.target, t.x, t.z, s.r > 6 ? 2.5 : 1); } }
     else { let i = 0; for (const id in MIS) { const m = MIS[id]; if (m.giver && missionAvailable(id) && i < MK.givers.length) { const p = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; placeMk(MK.givers[i++], p.x, p.z); } } }
-    let j = 0; for (const k in SHOPS) { const p = WD.pos[k]; if (p && j < MK.shops.length && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) placeMk(MK.shops[j++], p.x, p.z, 0.6); }
+    let j = 0; for (const k of [...Object.keys(SHOPS), 'busCairo', 'busSahel']) { const p = WD.pos[k]; if (p && j < MK.shops.length && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) placeMk(MK.shops[j++], p.x, p.z, 0.6); }
     hud(); if (tick % 2 === 0) minimap();
     blobsUpdate();
     if (tick % 1800 === 0) save();
   }
+  farTraffic(G.vehicles, cam.position.x, cam.position.z, P && P.vehicle);
+  if (frameN++ % 8 === 0) { const cf = scene.fog.far + 40; updateParked(cam.position.x, cam.position.z, cf); distanceCull(cam.position.x, cam.position.z, cf); }
   renderer.render(scene, cam);
 }
 

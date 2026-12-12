@@ -7,8 +7,18 @@ The map borrows real Cairo and Giza geography. The west bank "Masr" side has Dok
 Imbaba, Bulaq El Dakrour, Faisal and El Haram, laid on real street names: Tahrir, Sudan, 26th of July,
 Faisal, El Haram, Mariouteya and the Ring Road. Kasr El Nil Bridge (with its lions), Abbas Bridge and the
 Rod El Farag Axis cross the Nile. Garden City, Cairo Tower and a Fifth Settlement compound off the 90th
-Streets make up "Egypt". The old North Coast and Sidi Abdel Rahman stand in for the two Sahels. Every
-business, character and brand in the game is fictional.
+Streets make up "Egypt". Every business, character and brand in the game is fictional.
+
+The Sahel is the Mediterranean North Coast, west of Alexandria, not the Nile. In the game, the Ring Road
+runs north out of Giza and becomes the Cairo–Alexandria Desert Road:
+- the toll plaza, chalet billboards, the Wadi El Natrun rest stop and pivot farms line the way;
+- it reaches the coast at the western edge of Alexandria, with the Nile Delta's fields to the east;
+- from there the International Coastal Road runs west, first past Agami's old chalets and free public
+  beach ("Good Sahel"), then to the walled resort and chalets of Sidi Abdel Rahman ("Evil Sahel"),
+  and ends at the Ras El Hekma building site.
+
+Distances are compressed: about 750 m of desert road and 1 km of coast. A Sahel bus at the Dokki
+microbus station skips the drive. The big map (M) has two sheets, Cairo and the North Coast; click to switch.
 
 No backend. Open `index.html` through any static server:
 
@@ -47,3 +57,15 @@ Cars are extruded side silhouettes with bevelled, smooth-shaded edges and real w
 - Bodies have glass you can see through, a visible driver and interior, and reflections from a pre-filtered sky map.
 - Each body rides on a spring-damper: it rolls in corners, squats when accelerating and dives when braking.
 - Front wheels steer, and scooters lean into turns.
+
+## Performance
+
+Measured with `renderer.info` on a fixed set of views. Before this pass the spawn street drew 6.9 M triangles in
+429 draw calls; it now draws about 0.8 M in about 240:
+- All parked cars are one `BatchedMesh`, culled per car. Each car has three versions: the full body near the
+  camera, a reduced one to ~110 m, and a few boxes beyond.
+- Traffic past ~44 m is drawn from one `BatchedMesh` holding a low-detail version of every vehicle type.
+  A per-vertex paint mask lets each instance keep its own paint colour, and lamp vertices still glow at night.
+  Near vehicles keep their full meshes, springs and wheels.
+- Instanced props (trees, palms, umbrellas, dishes, lamps) are split into 450 m cells so whole cells cull.
+- Static scenery past the fog distance is skipped. The far plane stays long for the skyline landmarks.

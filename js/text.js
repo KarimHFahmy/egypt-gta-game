@@ -72,6 +72,12 @@ const ZONE_MSG = {
   egypt: [{ ar: 'Welcome to Egypt', en: 'Welcome to Egypt' }, { ar: 'اللغة الرسمية: literally', en: 'Official language: "literally"' }],
   mid: [{ ar: 'الكورنيش', en: 'The Corniche' }, { ar: 'إعلانات كومباوندات لحد ما الشمس تغيب', en: 'Compound billboards as far as the eye can see' }],
 };
+// arrival banners for the trip to the North Coast
+const REGION_MSG = {
+  desert: [{ ar: 'طريق مصر إسكندرية الصحراوي', en: 'Cairo–Alexandria Desert Road' }, { ar: 'صحرا… وإعلانات شاليهات على مد الشوف', en: 'Desert… and chalet billboards as far as the eye can see' }],
+  good: [{ ar: 'الساحل الطيب · العجمي', en: 'Good Sahel · Agami' }, { ar: 'الشمسية بخمسين… والبحر ببلاش', en: 'Umbrella for fifty… the sea is free' }],
+  evil: [{ ar: 'الساحل الشرير · سيدي عبد الرحمن', en: 'Evil Sahel · Sidi Abdel Rahman' }, { ar: 'الكوباية بمرتب شهر', en: 'One drink: a month\'s salary' }],
+};
 
 // Ambient chatter. Egypt people talk Franco in the Arabic build: that's the joke.
 const MASR_CHAT = [
