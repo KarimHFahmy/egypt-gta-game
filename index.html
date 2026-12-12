@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Masr or Egypt?</title>
+<meta name="claude:search" content="An open-world 3D driving and walking game set in a satirical Cairo, playable in Egyptian Arabic and English. Players drive toktoks, microbuses and luxury SUVs between working-class 'Masr' and the gated-compound 'Egypt' across the Nile, doing missions like microbus shifts, koshary deliveries and getting into a members-only beach club. Low-poly sunlit city with day-night cycle, inflation, minimap and a branching ending, in the spirit of classic open-world crime-sandbox games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sand:#f2c14e;--brick:#c8452c;--nile:#1f8a8a;--ink:#fff8ec;--panel:rgba(18,14,10,.72);--egypt:#bfe6ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a140e;color:var(--ink);font:16px/1.5 Cairo,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 18px;background:rgba(255,255,255,.12)}
+button:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;margin-inline-end:8px;border-radius:7px;background:var(--sand);color:#1a140e;font:800 14px/1 Cairo,sans-serif}
+.big{font-family:Lalezar,Cairo,sans-serif;font-weight:400;letter-spacing:0}
+
+/* ---------- title screen ---------- */
+#start{position:fixed;inset:0;display:grid;align-items:end;background:linear-gradient(180deg,rgba(20,12,6,0) 20%,rgba(20,12,6,.55) 55%,rgba(20,12,6,.92));padding:clamp(16px,4vw,56px);z-index:20;overflow:auto}
+#start .wrap{max-width:1180px;width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,4vw,56px);align-items:end}
+#start h1{margin:0;font-size:clamp(52px,9vw,124px);line-height:.95;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+#start h1 .m{color:var(--sand)} #start h1 .e{color:var(--egypt)}
+#start .sub{font-size:clamp(18px,2.2vw,24px);font-weight:800;margin:10px 0 8px;color:#ffe9c4}
+#start .pitch{font-size:17px;max-width:62ch;color:#f3e6d2;margin:0 0 20px}
+#startBtns{display:flex;flex-wrap:wrap;gap:12px}
+#startBtns button{font-size:20px;padding:12px 26px;font-weight:800}
+#btnAr{background:var(--sand);color:#1a140e}
+#btnEn{background:var(--egypt);color:#0c2232}
+#btnCont{background:transparent;outline:2px solid rgba(255,255,255,.5)}
+#loading{font-size:20px;color:var(--sand);font-weight:800}
+.card{background:var(--panel);border-radius:18px;padding:18px 20px;backdrop-filter:blur(6px)}
+.card h3{margin:0 0 8px;font-size:18px;color:var(--sand)}
+.ctrl{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px}
+.ctrl li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.08);padding:3px 0}
+.ctrl b{color:#ffe1a0;font-weight:800;white-space:nowrap}
+.note{font-size:13px;color:#cdbfa8;margin:10px 0 0}
+@media(max-width:820px){#start .wrap{grid-template-columns:minmax(0,1fr)}#start .card{display:none}}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.tl{position:absolute;top:14px;left:14px;direction:ltr;justify-items:start;display:grid;gap:8px;width:min(360px,calc(100vw - 230px))}
+#moneyBox{position:relative;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#money{font-size:34px;line-height:1;color:#9cf3a8;text-shadow:0 2px 0 #0a3a14,0 0 12px rgba(0,0,0,.5)}
+#clock,#usd{font-weight:800;font-size:14px;background:var(--panel);padding:2px 10px;border-radius:999px}
+#usd{color:#ffd27a}
+#hpWrap{height:8px;width:160px;background:rgba(0,0,0,.5);border-radius:6px;overflow:hidden}
+#hp{height:100%;background:linear-gradient(90deg,#e0443a,#ff8a5c);width:100%;transition:width .2s}
+#heat{display:flex;gap:4px;min-height:0}#heat i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(0,0,0,.4)}#heat i.on{background:#ff3b3b;box-shadow:0 0 10px #f33;animation:blink .5s infinite alternate}
+@keyframes blink{to{background:#3b6bff;box-shadow:0 0 10px #36f}}
+#mission{background:var(--panel);border-radius:14px;padding:10px 14px;border-inline-start:5px solid var(--sand)}
+#mTitle{font-family:Lalezar,Cairo;font-size:20px;color:var(--sand);line-height:1.1}
+#mText{font-weight:600;font-size:15px}#mText.warn{color:#ff8a80}
+#mTimer{font-weight:800;color:#ffd27a;font-size:14px}
+#meter{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(380px,40vw);text-align:center}
+#meter .q{font-size:13px;font-weight:800;text-shadow:0 1px 3px #000}
+.bar{position:relative;height:14px;border-radius:999px;background:linear-gradient(90deg,#c8452c,#f2c14e 45%,#e8eef2 55%,#5fb6ff);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+#knob2{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;transform:translate(-50%,-50%);transition:left .4s}
+.ends{display:flex;justify-content:space-between;font-family:Lalezar,Cairo;font-size:18px;line-height:1.2;text-shadow:0 2px 2px #000}
+.ends span:first-child{color:var(--sand)}.ends span:last-child{color:var(--egypt)}
+#identLbl{font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000}
+.meterpop{left:50%;top:36px;transform:translateX(-50%)}
+#mmWrap{position:absolute;top:12px;right:12px;width:180px;height:180px}
+#mm{width:180px;height:180px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.tr-btns{position:absolute;top:198px;right:12px;display:flex;gap:6px;pointer-events:auto}
+.tr-btns button{min-height:44px;min-width:44px;padding:6px 12px;background:var(--panel);font-weight:800;font-size:14px}
+#speedo{position:absolute;bottom:52px;right:18px;text-align:right;text-shadow:0 2px 4px #000}
+#spd{font-size:56px;line-height:.9}#speedo small{font-weight:800}
+#vname{font-weight:800;color:var(--sand)}#radio{font-size:13px;color:#cfe}
+#prompt{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+#prompt span{background:var(--panel);padding:8px 16px;border-radius:12px;font-weight:800;white-space:nowrap;display:flex;align-items:center}
+#prompt span.dim{opacity:.7;font-size:14px}
+#toasts{position:absolute;top:34%;left:50%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;width:min(92vw,620px)}
+.toast{background:var(--panel);padding:10px 18px;border-radius:14px;font-weight:800;text-align:center;animation:tin .25s ease-out;transition:opacity .45s,transform .45s}
+.toast.out{opacity:0;transform:translateY(-12px)}.toast.good{color:#9cf3a8}.toast.bad{color:#ff9a8a}.toast.mission{font-family:Lalezar,Cairo;font-size:24px;color:var(--sand)}.toast.ident{color:#bfe6ff}.toast.radio{color:#cfe}
+@keyframes tin{from{opacity:0;transform:scale(.85)}}
+#banner{position:absolute;top:20%;left:0;right:0;text-align:center;opacity:0;pointer-events:none}
+#banner.show{animation:ban 3.4s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(1.15)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#bannerA{font-family:Lalezar,Cairo;font-size:clamp(40px,7vw,76px);line-height:1;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.45)}
+#bannerB{font-weight:800;font-size:18px;text-shadow:0 2px 4px #000}
+.pop{position:absolute;left:0;top:-6px;font-family:Lalezar,Cairo;font-size:26px;animation:pop 1.4s ease-out forwards;text-shadow:0 2px 0 #000;white-space:nowrap}
+@keyframes pop{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-38px)}}
+#bubbles .bub{position:fixed;left:0;top:0;max-width:240px;background:#fffdf6;color:#1a140e;padding:6px 12px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 3px 0 rgba(0,0,0,.25);text-align:center;will-change:transform}
+#bubbles .bub::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf6}
+#ticker{position:absolute;bottom:0;left:0;right:0;height:34px;background:#c8102e;display:flex;align-items:center;overflow:hidden;font-weight:800;font-size:15px}
+#ticker b{flex:none;background:#fff;color:#c8102e;height:100%;display:grid;place-items:center;padding:0 12px;z-index:1;font-family:Lalezar,Cairo;font-size:18px}
+#tickerIn{white-space:nowrap;animation:tick 70s linear infinite;padding-inline-start:100%}
+[dir=rtl] #tickerIn{animation-name:tickr}
+@keyframes tick{to{transform:translateX(-100%)}}@keyframes tickr{to{transform:translateX(100%)}}
+
+/* ---------- dialog ---------- */
+#dlg{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);width:min(760px,94vw);background:rgba(20,15,10,.9);border-radius:18px;padding:16px 20px;z-index:12;border-top:4px solid var(--sand);pointer-events:auto;cursor:pointer}
+#dlgWho{font-family:Lalezar,Cairo;font-size:20px;color:var(--sand)}
+#dlgText{font-size:18px;font-weight:600;margin:4px 0 8px}
+#dlgOpts{display:grid;gap:8px}#dlgOpts button{text-align:start;background:rgba(242,193,78,.16);font-weight:700}#dlgOpts button:hover{background:rgba(242,193,78,.32)}
+#dlgOpts b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--sand);color:#111;margin-inline-end:8px;font-size:14px}
+#dlgNext{font-size:13px;color:#cdbfa8;text-align:end}
+
+/* ---------- overlays ---------- */
+.ov{position:fixed;inset:0;z-index:15;display:grid;place-items:center;background:rgba(14,10,6,.7);padding:16px;overflow:auto}
+.ov .panel{background:#211912;border-radius:20px;padding:24px;width:min(560px,100%);display:grid;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.ov h2{margin:0;font-size:40px;line-height:1.05;color:var(--sand)}
+.ov .row{display:flex;flex-wrap:wrap;gap:10px}
+#pResume{background:var(--sand);color:#1a140e;font-weight:800}
+#bigmap .panel{width:min(92vmin,820px);padding:12px}
+#bm{width:100%;aspect-ratio:1;border-radius:12px;display:block}
+#end .panel{width:min(680px,100%)}
+#endBody p{margin:0 0 10px;font-size:17px}#endBody .stat{color:#ffd27a;font-weight:700}#endBody .close{font-family:Lalezar,Cairo;font-size:24px;line-height:1.25;color:#fff;margin-top:14px}
+#endKeep{background:var(--sand);color:#1a140e;font-weight:800;justify-self:start}
+
+/* ---------- touch ---------- */
+#touch{position:fixed;inset:0;pointer-events:none;z-index:8}
+#joy{position:absolute;left:22px;bottom:60px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.55)}
+#tbtns{position:absolute;right:16px;bottom:60px;display:grid;grid-template-columns:repeat(2,64px);gap:10px;pointer-events:auto}
+#tbtns button{width:64px;height:64px;border-radius:50%;background:rgba(20,15,10,.6);border:2px solid rgba(255,255,255,.35);font-weight:800;font-size:14px;padding:0;touch-action:none}
+#tbtns .w{background:rgba(242,193,78,.85);color:#111}
+@media(max-width:700px){#meter{top:auto;bottom:292px;width:min(300px,64vw)}#meter .q{display:none}#mmWrap,#mm{width:130px;height:130px}.tr-btns{top:146px}.tl{width:calc(100vw - 170px)}#money{font-size:26px}#spd{font-size:40px}#speedo{bottom:210px}}
+@media (prefers-reduced-motion:reduce){#tickerIn{animation:none;padding:0 12px}#banner.show{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="start">
+  <div class="wrap">
+    <div>
+      <h1 class="big"><span class="m">مصر</span> ولا <span class="e">Egypt</span>؟</h1>
+      <div class="sub" data-t="sub">لعبة عالم مفتوح ساخرة عن بلد واحد… بإسمين</div>
+      <p class="pitch" data-t="pitch"></p>
+      <div id="loading" data-t="loading">بنبني القاهرة…</div>
+      <div id="startBtns" hidden>
+        <button id="btnAr">العب بالعربي</button>
+        <button id="btnEn" dir="ltr">Play in English</button>
+        <button id="btnCont" data-t="cont" hidden>كمّل من آخر مرة</button>
+      </div>
+      <p class="note" data-t="satire"></p>
+    </div>
+    <div class="card"><h3 data-t="ctrlTitle">التحكم</h3><ul class="ctrl" id="ctrlList"></ul></div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="tl">
+    <div id="moneyBox"><span id="money" class="big"></span><span id="usd"></span></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="clock"></span><div id="hpWrap"><div id="hp"></div></div><div id="heat"></div></div>
+    <div id="mission" hidden><div id="mTitle"></div><div id="mText"></div><div id="mTimer"></div></div>
+  </div>
+  <div id="meter">
+    <div class="q" data-t="meterQ"></div>
+    <div class="ends" dir="ltr"><span data-t="zoneMasr">مصر</span><span data-t="zoneEgypt">Egypt</span></div>
+    <div class="bar" dir="ltr"><div id="knob2"></div></div>
+    <div id="identLbl"></div>
+  </div>
+  <div id="mmWrap"><canvas id="mm" width="360" height="360"></canvas></div>
+  <div class="tr-btns"><button id="btnLang" data-t="lang"></button><button id="btnPause" aria-label="pause">II</button></div>
+  <div id="speedo" hidden><span id="spd" class="big"></span> <small data-t="kmh"></small><div id="vname"></div><div id="radio"></div></div>
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+  <div id="banner"><div id="bannerA"></div><div id="bannerB"></div></div>
+  <div id="bubbles"></div>
+  <div id="ticker"><b data-t="breaking">عاجل</b><div id="tickerIn"></div></div>
+</div>
+
+<div id="dlg" hidden><div id="dlgWho"></div><div id="dlgText"></div><div id="dlgOpts"></div><div id="dlgNext">E ▸</div></div>
+
+<div id="pause" class="ov" hidden><div class="panel">
+  <h2 class="big" data-t="paused"></h2>
+  <div class="row"><button id="pResume" data-t="resume"></button><button id="pLang" data-t="lang"></button><button id="pSound"></button><button id="pRestart" data-t="restart"></button></div>
+  <ul class="ctrl" id="ctrlList2"></ul>
+</div></div>
+
+<div id="bigmap" class="ov" hidden><div class="panel"><canvas id="bm" width="900" height="900"></canvas><button id="mapClose" data-t="close"></button></div></div>
+
+<div id="end" class="ov" hidden><div class="panel"><h2 class="big" id="endTitle"></h2><div id="endBody"></div><button id="endKeep" data-t="keep"></button></div></div>
+
+<div id="touch" hidden>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="tbtns">
+    <button data-k="KeyE" id="touchE"></button><button data-k="KeyF" class="w" id="touchF"></button>
+    <button data-k="KeyH" id="touchH"></button><button data-k="Space" id="touchJ"></button>
+    <button data-k="KeyM">M</button><button data-k="KeyR">R</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/text.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/world.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
