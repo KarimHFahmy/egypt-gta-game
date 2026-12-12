@@ -339,11 +339,11 @@ const MIS = {
             { ar: 'شكرًا، أنا عندي شغلي', en: 'Thanks, I have my own work', fn() { G.flags.declined = true; shift(-5); }, then: [D('nour', 'Okay, so random. Bye!', 'Okay, so random. Bye!')] },
           ]),
         ], () => { earn(45); next(); }); } },
-    ], end() { toast(L.lang === 'ar' ? 'عم سيد بتاع الدرة مستنيك في العجمي. اطلع الطريق الصحراوي (الطريق الدائري شمال) أو خد أتوبيس الساحل من موقف الدقي' : 'Sayed the corn seller is waiting for you in Agami. Take the Desert Road (the Ring Road, heading north) or the Sahel bus from the Dokki stand', 5.5); } },
+    ], end() { toast(L.lang === 'ar' ? 'عم سيد بتاع الدرة مستنيك في الساحل الطيب. اطلع الطريق الصحراوي (الطريق الدائري شمال) أو خد أتوبيس الساحل من موقف الدقي' : 'Sayed the corn seller is waiting for you at Good Sahel. Take the Desert Road (the Ring Road, heading north) or the Sahel bus from the Dokki stand', 5.5); } },
 
   m4: { title: { ar: 'الساحل الطيب والساحل الشرير', en: 'Good Sahel, Evil Sahel' }, giver: 'sayed', req: ['m3'],
-    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب: العجمي، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel: Agami, the old North Coast! Umbrella for fifty, charcoal corn.'),
-      D('sayed', 'كمّل على الساحلي غرب، بعد العلمين، لحد السور الأبيض. ده الساحل الشرير… سيدي عبد الرحمن. بيقولوا الكوباية هناك بمرتبي.', 'Keep going west on the coastal road, past El Alamein, to the white wall. That\'s Evil Sahel… Sidi Abdel Rahman. They say one drink there costs my salary.'),
+    intro: [D('sayed', 'أهلًا بيك في الساحل الطيب، الساحل القديم! شمسية بخمسين ودرة على الفحم.', 'Welcome to Good Sahel, the old North Coast! Umbrella for fifty, charcoal corn.'),
+      D('sayed', 'كمّل على الساحلي غرب، بعد العلمين، لحد السور الأبيض. ده الساحل الشرير. بيقولوا الكوباية هناك بمرتبي.', 'Keep going west on the coastal road, past El Alamein, to the white wall. That\'s Evil Sahel. They say one drink there costs my salary.'),
       D('sayed', 'عايز تدخل؟ يا ترفع عداد الـ Egypt بتاعك، يا تيجي بعربية فخمة… يا تعمل زي ما كنا بنعمل زمان: تمشي جنب المية. بس ماتقولش إني قلتلك.', 'Want in? Raise your Egypt meter, or show up in a fancy car… or do what we did back in the day: walk along the waterline. You didn\'t hear it from me.')],
     steps: [
       { txt: { ar: 'روح بوابة الساحل الشرير', en: 'Go to the Evil Sahel gate' }, at: { x: NC.GATE, z: NC.WALLZ + 8 }, r: 10, act: 'reach' },
@@ -400,7 +400,7 @@ const TALK = {
   salah: [
     [() => G.flags.staff, 'سمعت إنك بقيت سواق في Egypt. الشاي هنا لسه بيستناك.', 'Heard you drive in Egypt now. The tea here still waits for you.'],
     [() => G.flags.declined, 'فتحي قالي إنك رفضت شغل الكومباوند. جدع.', 'Fathy told me you turned down the compound job. Good man.'],
-    [() => G.done.includes('m4'), 'رحت الساحل؟ آخر مرة رحت العجمي كانت سنة ٩٠. البحر كان ببلاش برضه.', 'You went to the Sahel? I last went to Agami in 1990. The sea was free then too.'],
+    [() => G.done.includes('m4'), 'رحت الساحل؟ آخر مرة رحت الساحل كانت سنة ٩٠. البحر كان ببلاش برضه.', 'You went to the Sahel? I last went to the Sahel in 1990. The sea was free then too.'],
   ],
   fathy: [
     [() => G.flags.staff, 'هتشتغل عند الناس دي؟ ماشي… بس الكشري هناك مش هيبقى زي ده.', 'Working for those people now? Fine… but the koshary over there won\'t be like this.'],
@@ -508,7 +508,7 @@ function candidates() {
     if (G.done.includes('m3') && near(WD.pos.koshary, 4)) out.push({ label: L.lang === 'ar' ? 'دليفري لـ Egypt (+٤٥)' : 'Delivery to Egypt (+45)', fn: jobDelivery });
   }
   if (!P.vehicle && !MS.busy) for (const [k, to] of [['busCairo', 'busSahel'], ['busSahel', 'busCairo']]) if (near(WD.pos[k], 3.5)) {
-    const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← العجمي' : 'Sahel bus → Agami') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
+    const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← الساحل الطيب' : 'Sahel bus → Good Sahel') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
   }
   if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
   if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
@@ -523,7 +523,7 @@ function takeBus(to, p) {
   for (const v of G.vehicles) if (v.ai) placeAI(v, false);
   for (const q of G.peds) relocatePed(q, true);
   EXs = hazeAt(d.x, d.z);
-  toast(to === 'busSahel' ? (L.lang === 'ar' ? 'تلات ساعات أتوبيس على الصحراوي… وصلت العجمي.' : 'Three hours on the Desert Road later… Agami.') : (L.lang === 'ar' ? 'تلات ساعات… ورجعت زحمة الدقي.' : 'Three hours later… back in Dokki traffic.'), 4);
+  toast(to === 'busSahel' ? (L.lang === 'ar' ? 'تلات ساعات أتوبيس على الصحراوي… وصلت الساحل الطيب.' : 'Three hours on the Desert Road later… Good Sahel.') : (L.lang === 'ar' ? 'تلات ساعات… ورجعت زحمة الدقي.' : 'Three hours later… back in Dokki traffic.'), 4);
 }
 function nearestVehicle() {
   let best = null, bd = 1e9;

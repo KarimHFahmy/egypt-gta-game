@@ -2,8 +2,8 @@
 // ---------- The North Coast ----------
 // Compressed but real geography. Leaving Giza, the Ring Road becomes the Cairo–Alexandria Desert Road and runs
 // north (toll plaza, compound billboards, the Wadi El Natrun rest stop, pivot farms) to the coast at the western
-// edge of Alexandria. From that junction the International Coastal Road heads west: first the old, public beaches
-// of Agami ("Good Sahel"), then empty coast, then the walled resorts of Sidi Abdel Rahman ("Evil Sahel"), and at
+// edge of Alexandria. From that junction the International Coastal Road heads west: first "Good Sahel" (the older,
+// public beaches and family chalets), then empty coast past El Alamein, then "Evil Sahel" (walled resorts), and at
 // the end of the road the Ras El Hekma megaproject under construction. North is -z, west is -x.
 const NC = {
   DX: -400,                 // desert road (continues the Ring Road)
@@ -11,8 +11,8 @@ const NC = {
   SHORE: -1210,             // waterline
   ALEX: -382,               // Alexandria starts east of the junction and runs to DELTA
   DELTA: -150,              // the Nile Delta's farmland, east of Alexandria
-  GOOD: [-790, -410],       // Agami: public beaches, old chalets
-  EVIL: [-1380, -980],      // Sidi Abdel Rahman: walled resort
+  GOOD: [-790, -410],       // Good Sahel: public beaches, old chalets
+  EVIL: [-1380, -980],      // Evil Sahel: walled resort
   GATE: -1180, WALLZ: -1160, WEST: -1440,
   DZ: [-390, -485, -580, -675, -770, -865, -960, -1055, -1150],
   CXS: [-400, -500, -600, -700, -800, -900, -1000, -1100, -1200, -1300, -1400],
@@ -40,13 +40,13 @@ function coastDistrict(x, z) {
   if (x > NC.DELTA) return Math.abs(x) < 35 ? ['النيل', 'The Nile'] : ['الدلتا', 'The Delta'];
   if (z > -1100) return Math.abs(x - NC.DX) < 80 ? ['طريق مصر إسكندرية الصحراوي', 'Cairo–Alexandria Desert Road'] : ['الصحرا الغربية', 'Western Desert'];
   if (x > NC.ALEX) return ['الإسكندرية', 'Alexandria'];
-  if (x > NC.GOOD[0]) return ['الساحل الطيب · العجمي', 'Good Sahel · Agami'];
+  if (x > NC.GOOD[0]) return ['الساحل الطيب', 'Good Sahel'];
   if (x > NC.EVIL[1]) return ['العلمين · الطريق الساحلي', 'El Alamein · Coastal Road'];
-  if (x > NC.EVIL[0]) return ['الساحل الشرير · سيدي عبد الرحمن', 'Evil Sahel · Sidi Abdel Rahman'];
+  if (x > NC.EVIL[0]) return ['الساحل الشرير', 'Evil Sahel'];
   return ['رأس الحكمة', 'Ras El Hekma'];
 }
-const COAST_LABELS = [[-330, -740, ['وادي النطرون', 'WADI EL NATRUN']], [-1340, -1080, ['رأس الحكمة ←', '← RAS EL HEKMA']], [-300, -425, ['الوراق', 'EL WARRAQ']], [-470, -820, ['طريق مصر إسكندرية الصحراوي', 'CAIRO–ALEX DESERT ROAD']], [-600, -1190, ['الساحل الطيب · العجمي', 'GOOD SAHEL · AGAMI']],
-  [-1180, -1192, ['الساحل الشرير', 'EVIL SAHEL']], [-1180, -1120, ['سيدي عبد الرحمن', 'SIDI ABDEL RAHMAN']], [-275, -1110, ['الإسكندرية', 'ALEXANDRIA']], [-800, -1300, ['البحر المتوسط', 'MEDITERRANEAN SEA']], [140, -800, ['الدلتا', 'NILE DELTA']], [-885, -1130, ['العلمين', 'EL ALAMEIN']]];
+const COAST_LABELS = [[-330, -740, ['وادي النطرون', 'WADI EL NATRUN']], [-1340, -1080, ['رأس الحكمة ←', '← RAS EL HEKMA']], [-300, -425, ['الوراق', 'EL WARRAQ']], [-470, -820, ['طريق مصر إسكندرية الصحراوي', 'CAIRO–ALEX DESERT ROAD']], [-600, -1190, ['الساحل الطيب', 'GOOD SAHEL']],
+  [-1180, -1192, ['الساحل الشرير', 'EVIL SAHEL']], [-275, -1110, ['الإسكندرية', 'ALEXANDRIA']], [-800, -1300, ['البحر المتوسط', 'MEDITERRANEAN SEA']], [140, -800, ['الدلتا', 'NILE DELTA']], [-885, -1130, ['العلمين', 'EL ALAMEIN']]];
 
 // lamp posts along both roads (merged into the city's instanced lamps)
 function coastLampPts(pts) {
@@ -56,7 +56,7 @@ function coastLampPts(pts) {
 
 function northCoast(scene) {
   const P = n => B('plain', n[0], n[1]).b;
-  // ground: sea, beach, the strip of road-side sand, the Agami and resort plots
+  // ground: sea, beach, the strip of road-side sand, the Good Sahel and resort plots
   plane(scene, -3000, 3000, -3000, NC.SHORE, 0.04, null, MAT.sea);
   plane(scene, NC.WEST - 300, 600, NC.SHORE - 1, NC.RZ - 7, 0, '#ecd8a8');
   plane(scene, NC.GOOD[0], NC.ALEX, NC.RZ + 7, -1030, 0, '#cdbb98');
@@ -68,7 +68,7 @@ function northCoast(scene) {
     P([cx, cz]).box(cx, 0, cz, w, 0.06, d, pick(['#6f9a45', '#7fa64e', '#8ea957', '#a3a35a', '#5e8a3c', '#9c8a5a']), { ao: false }); }
   for (let i = 0; i < 60; i++) { const x = R(NC.DELTA + 10, 440), z = R(NC.SHORE + 10, -470); if (Math.abs(x) > 45) palm(x, z, R(0.8, 1.05)); }
   desertRoad(scene); alexandria(scene); goodSahel(scene); evilSahel(scene); rasElHekma(scene);
-  // El Alamein: the stretch Sayed tells you to drive past, between Agami and the white wall
+  // El Alamein: the stretch Sayed tells you to drive past, between Good Sahel and the white wall
   { const x = -880, z = NC.RZ + 10.5, Q = P([x, z]); for (const s of [-1.9, 1.9]) { Q.box(x, 0, z + s, 0.25, 4.2, 0.25, '#9aa3a8'); COL.box(x - .2, x + .2, z + s - .2, z + s + .2, 4.2); }
     sign(scene, 'العلمين\nEl Alamein', '#0e6b3a', '#ffffff', x + 0.15, 3.3, z, Math.PI / 2, 4.6, 1.8); }
   // dunes either side of the road (no collision: soft sand)
@@ -134,7 +134,7 @@ function alexandria(scene) {
   sign(scene, 'الإسكندرية · ALEXANDRIA', '#f3efe6', '#0d4f7a', NC.ALEX - 0.1, 8, NC.RZ + 20, -Math.PI / 2, 14, 2);
 }
 
-// ---------- Good Sahel: Agami's old chalets and the free public beach ----------
+// ---------- Good Sahel: old family chalets and the free public beach ----------
 function goodSahel(scene) {
   const [gx0, gx1] = NC.GOOD, P = n => B('plain', n[0], n[1]).b, bz0 = NC.SHORE + 3, bz1 = NC.RZ - 12;
   sidewalk(gx0, NC.ALEX - 4, NC.RZ - 10.5, NC.RZ - 7.1, '#d9cdb2', false);
@@ -144,7 +144,7 @@ function goodSahel(scene) {
   for (let i = 0; i < 230; i++) { const x = R(gx0 + 8, gx1 + 8), z = R(bz0, bz1); inst('umbP', mtx(x, 0, z, 0, 1, 2.4, 1), '#cccccc'); inst('umbC', mtx(x, 2.4, z, 0, 1, 1, 1), pick(['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#457b9d', '#ff6b9a', '#06d6a0'])); }
   for (let i = 0; i < 150; i++) inst('chair', mtx(R(gx0 + 8, gx1 + 8), 0, R(bz0, bz1), R(0, 6)), pick(['#d62828', '#1d4ed8', '#f8f8f8', '#16a34a']));
   for (const gx of [gx0 + 60, gx0 + 110]) for (const s of [-1, 1]) { const Q = P([gx, -1185]); Q.box(gx + s * 3.6, 0, -1185, 0.12, 2.2, 0.12, '#ffffff', { ao: false }); if (s > 0) Q.box(gx, 2.2, -1185, 7.3, 0.12, 0.12, '#ffffff', { ao: false }); }
-  sign(scene, 'شاطئ عام · العجمي — الدخول مجاني', '#0d6e8a', '#fff', -600, 4.2, NC.RZ - 11.2, 0, 14, 1.8);
+  sign(scene, 'شاطئ عام — الدخول مجاني', '#0d6e8a', '#fff', -600, 4.2, NC.RZ - 11.2, 0, 14, 1.8);
   for (const sx of [-606, -594]) P([sx, NC.RZ - 11.4]).box(sx, 0.15, NC.RZ - 11.4, 0.3, 4, 0.3, '#555');
   WD.wander.push({ x0: gx0 + 8, x1: gx1 + 6, z0: bz0, z1: bz1, zone: 'masr', n: 1 });
   // kiosks and the corn seller
@@ -156,7 +156,7 @@ function goodSahel(scene) {
   Q.box(cx, 0, cz, 2.4, 1.0, 1.2, '#7a5a3a'); Q.box(cx, 1.0, cz, 2.6, 0.08, 1.4, '#eeeeee'); for (const s of [-1, 1]) Q.box(cx + s * 1.2, 1.0, cz, 0.06, 1.2, 0.06, '#555'); Q.box(cx, 2.2, cz, 2.8, 0.1, 1.6, '#c8102e');
   COL.box(cx - 1.2, cx + 1.2, cz - .6, cz + .6, 1.2); sign(scene, 'درة', '#ffffff', '#c8102e', cx, 1.8, cz + 0.75, 0, 2.4, 0.6);
   WD.pos.corn = { x: cx, z: cz - 2 };
-  // the old chalets of Agami: two to four floors, faded paint, some never finished
+  // the old family chalets: two to four floors, faded paint, some never finished
   for (const [z0, z1] of [[NC.RZ + 13, NC.RZ + 38], [NC.RZ + 50, NC.RZ + 78], [NC.RZ + 90, NC.RZ + 112]]) for (let x = gx0 + 4; x < NC.DX - 14;) {
     const w = R(14, 22), x1 = Math.min(x + w, NC.DX - 12); if (x1 - x > 8) masrBuilding(x, x1, z0, z1, z0 === NC.RZ + 13 ? [1] : [1, 0], { floors: RI(2, 4), noShops: rnd() < 0.7, brick: rnd() < 0.2 });
     if (rnd() < 0.5) palm(x1 + 2.2, z0 + 3, 0.85); x += w + R(4, 8);
@@ -176,7 +176,7 @@ function evilSahel(scene) {
   for (const [a, b] of [[ex0, gx - 8], [gx + 8, ex1]]) for (let x = a; x < b; x += 60) wl(x, Math.min(b, x + 60), wz - 0.7, wz + 0.7);
   wl(ex0 - 0.7, ex0 + 0.7, NC.SHORE - 2, wz);
   wl(ex1 - 0.7, ex1 + 0.7, NC.SHORE + 7, wz); // stops short of the water: the old shortcut along the waterline
-  gate(scene, 'sahel', gx, wz, 'x', 'BLANC BAY · Sidi Abdel Rahman\nmembers only');
+  gate(scene, 'sahel', gx, wz, 'x', 'BLANC BAY\nmembers only');
   // cabanas, pool, DJ booth, white palms
   for (let i = 0; i < 13; i++) { const x = ex0 + 30 + i * 28; if (Math.abs(x - gx) < 16) continue; const z = -1188, Q = P([x, z]);
     Q.box(x, 0, z, 6, 0.2, 6, '#e8e0d0'); Q.box(x, 3, z, 6.4, 0.2, 6.4, '#ffffff'); for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) Q.box(x + a, 0, z + b, 0.15, 3, 0.15, '#e8e0d0');

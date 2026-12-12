@@ -13,8 +13,8 @@ The Sahel is the Mediterranean North Coast, west of Alexandria, not the Nile. In
 runs north out of Giza and becomes the Cairo–Alexandria Desert Road:
 - the toll plaza, chalet billboards, the Wadi El Natrun rest stop and pivot farms line the way;
 - it reaches the coast at the western edge of Alexandria, with the Nile Delta's fields to the east;
-- from there the International Coastal Road runs west, first past Agami's old chalets and free public
-  beach ("Good Sahel"), past El Alamein, then to the walled resort and chalets of Sidi Abdel Rahman ("Evil Sahel"),
+- from there the International Coastal Road runs west, first past the old family chalets and free
+  public beach of "Good Sahel", past El Alamein, then to the walled resort and chalets of "Evil Sahel",
   and ends at the Ras El Hekma building site.
 
 Distances are compressed: about 750 m of desert road and 1 km of coast. A Sahel bus at the Dokki
