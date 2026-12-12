@@ -11,8 +11,8 @@ const STR = {
   title: { ar: 'مصر ولا Egypt؟', en: 'Masr or Egypt?' },
   sub: { ar: 'بلد واحد… بوشّين. لعبة عالم مفتوح بين مصر و Egypt', en: 'One country, two sides. An open-world game between Masr and Egypt' },
   pitch: {
-    ar: 'على السوشيال ميديا، المصريين بقوا يقولوا بسخرية إن فيه بلدين: «Egypt» — الكومباوند والساحل والـ Spanish latte والإنجليزي — و«مصر»: الميكروباص والكشري و«الدولار بكام النهارده؟». سوق، اشتغل، واعدي الكوبري بين الناحيتين.',
-    en: 'Online, Egyptians joke that there are now two countries: "Egypt" (compounds, Sahel, Spanish latte, English) and "Masr" (microbuses, koshary, and "what\'s the dollar at today?"). Drive, hustle, and cross the bridge between them.'
+    ar: 'مصر بلد بوشّين: «Egypt» — الكومباوند والساحل والـ Spanish latte والإنجليزي — و«مصر»: الميكروباص والكشري و«الدولار بكام النهارده؟». سوق، اشتغل، واعدي الكوبري بين الناحيتين.',
+    en: 'Egypt is one country with two faces: "Egypt" (compounds, Sahel, Spanish latte, English) and "Masr" (microbuses, koshary, and "what\'s the dollar at today?"). Drive, hustle, and cross the bridge between them.'
   },
   playAr: { ar: 'العب بالعربي', en: 'العب بالعربي' },
   playEn: { ar: 'Play in English', en: 'Play in English' },
