@@ -649,6 +649,7 @@ function drive(v, thr, steer, hand, dt, cap) {
   v.pos.x += fwdX(v.yaw) * v.speed * dt; v.pos.z += fwdZ(v.yaw) * v.speed * dt;
   const r = d.w / 2 + 0.1; let hit = null;
   for (const [cx, cz] of v.circles()) { const p = { x: cx, z: cz }, h = COL.push(p, r); if (h) { v.pos.x += p.x - cx; v.pos.z += p.z - cz; hit = h; } }
+  for (const [cx, cz] of v.circles()) { const q = lagoonDepth(cx, cz, r); if (q.d < 1) { v.pos.x += q.px; v.pos.z += q.pz; hit = hit || true; } }
   if (hit) { const imp = Math.abs(v.speed); if (imp > 4) { v.speed *= -0.25; return imp; } v.speed *= 0.7; }
   return 0;
 }
@@ -724,7 +725,8 @@ function playerUpdate(dt) {
     return;
   }
   if (P.down > 0) { P.down -= dt; P.g.rotation.x = lerp(P.g.rotation.x, -1.5, dt * 8); animPerson(P.p, dt, { pose: 'down' }); if (P.down <= 0) P.g.rotation.x = 0; P.g.position.set(P.pos.x, P.pos.y, P.pos.z); return; }
-  const run = K.ShiftLeft || K.ShiftRight || Math.hypot(TJ.x, TJ.y) > 0.92, sp = (run ? 6.4 : 3.1) * (frozen ? 0 : 1);
+  const wade = clamp((1 - lagoonDepth(P.pos.x, P.pos.z).d) * 7, 0, 1);
+  const run = K.ShiftLeft || K.ShiftRight || Math.hypot(TJ.x, TJ.y) > 0.92, sp = (run ? 6.4 : 3.1) * (frozen ? 0 : 1) * (1 - 0.45 * wade);
   const fx = fwdX(camYaw), fz = fwdZ(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
   let mx = fx * ax.y + rx * ax.x, mz = fz * ax.y + rz * ax.x; const m = Math.hypot(mx, mz);
   if (m > 0.05) { mx /= Math.max(1, m); mz /= Math.max(1, m); P.pos.x += mx * sp * dt; P.pos.z += mz * sp * dt; P.yaw += angDiff(P.yaw, Math.atan2(mx, mz)) * Math.min(1, dt * 12); P.ph += dt * sp * 2.2; }
@@ -735,10 +737,18 @@ function playerUpdate(dt) {
   }
   for (const p of G.peds) { if (p.parked) continue; const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001) { p.pos.x += dx / d * (0.75 - d) * 0.6; p.pos.z += dz / d * (0.75 - d) * 0.6; P.pos.x -= dx / d * (0.75 - d) * 0.4; P.pos.z -= dz / d * (0.75 - d) * 0.4; } }
   P.vy -= 16 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0;
-  P.pos.y = groundY(P.pos.x, P.pos.z) + P.y;
+  P.pos.y = groundY(P.pos.x, P.pos.z) + P.y - wade * 0.7;
   animPerson(P.p, dt, { speed: m > 0.05 ? sp * Math.min(1, m) : 0, pose: P.y > 0.05 ? 'air' : undefined });
   P.g.position.copy(P.pos); P.g.rotation.y = P.yaw;
   AU.engine(false, 0, 1, 'x');
+}
+// The compound's crystal lagoon: d is the elliptical distance (1 = shoreline, grown by pad); px/pz push a point back to it.
+function lagoonDepth(x, z, pad = 0) {
+  const L = WD.lagoonE; if (!L) return { d: 9, px: 0, pz: 0 };
+  const ax = L.rx + pad, az = L.rz + pad, ex = (x - L.x) / ax, ez = (z - L.z) / az, d = Math.hypot(ex, ez);
+  if (d >= 1) return { d, px: 0, pz: 0 };
+  const k = d > 1e-3 ? 1 / d : 0, nx = d > 1e-3 ? ex * k : 0, nz = d > 1e-3 ? ez * k : 1;
+  return { d, px: L.x + nx * ax - x, pz: L.z + nz * az - z };
 }
 function shiftPassive(d) { G.egypt = clamp(G.egypt + d, -100, 100); }
 
@@ -1082,7 +1092,7 @@ function blobsUpdate() {
   for (const v of G.vehicles) if (v.g.visible) BL.push([v.pos.x, v.pos.z, v.yaw, v.d.w * 1.5, v.d.len * 1.25, v.pos.y]);
   for (const p of G.peds) if (p.g.visible && p.state !== 'down') BL.push([p.pos.x, p.pos.z, 0, 1.1, 1.1, p.pos.y]);
   for (const k in G.npcs) { const n = G.npcs[k]; if (n.g.visible) BL.push([n.pos.x, n.pos.z, 0, 1.1, 1.1, n.pos.y]); }
-  if (!P.vehicle) BL.push([P.pos.x, P.pos.z, 0, 1.15, 1.15, groundY(P.pos.x, P.pos.z)]);
+  if (!P.vehicle && lagoonDepth(P.pos.x, P.pos.z).d >= 1) BL.push([P.pos.x, P.pos.z, 0, 1.15, 1.15, groundY(P.pos.x, P.pos.z)]);
   updateBlobs(BL, P.pos.x, P.pos.z);
   // traffic headlights reach the road at night (the player's own car has a real spotlight instead)
   BM.length = 0;

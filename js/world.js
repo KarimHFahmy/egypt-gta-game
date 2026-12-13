@@ -162,6 +162,7 @@ function sidewalk(x0, x1, z0, z1, color = '#b9b2a6', curb = true) {
 }
 
 // ---------- Masr buildings ----------
+const SHOP_POOLS = [];
 function masrBuilding(x0, x1, z0, z1, sides, o = {}) {
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const near = cx > -140 ? 4 : 0;
@@ -173,6 +174,10 @@ function masrBuilding(x0, x1, z0, z1, sides, o = {}) {
     for (const sd of sides) {
       if (sd === 0) S.face(x0, z1 + e, x1, z1 + e, y0, y1, 0, 1, '#ffffff', su()); else if (sd === 1) S.face(x1, z0 - e, x0, z0 - e, y0, y1, 0, -1, '#ffffff', su());
       else if (sd === 2) S.face(x1 + e, z1, x1 + e, z0, y0, y1, 1, 0, '#ffffff', su()); else S.face(x0 - e, z0, x0 - e, z1, y0, y1, -1, 0, '#ffffff', su());
+      // at night the open shops spill warm light onto the pavement in front of them
+      const [ax, az, bx, bz, nx, nz] = sd === 0 ? [x0, z1, x1, z1, 0, 1] : sd === 1 ? [x0, z0, x1, z0, 0, -1] : sd === 2 ? [x1, z0, x1, z1, 1, 0] : [x0, z0, x0, z1, -1, 0];
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 7));
+      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, px = lerp(ax, bx, t) + nx * 1.7, pz = lerp(az, bz, t) + nz * 1.7; SHOP_POOLS.push([px, pz, groundY(px, pz) + 0.02, 5.2, '#8a6a40']); }
     } }
   COL.box(x0, x1, z0, z1, h, { bld: brick ? 'brick' : 'masr' });
   const P = B('plain', cx, cz).b;
@@ -393,7 +398,7 @@ function lagoon(scene, x0, x1, z0, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, P = B('plain', cx, cz).b;
   P.geo(new THREE.CylinderGeometry(1, 1, 0.1, 40), mtx(cx, 0.12, cz, 0, 40, 1, 58), '#f0dfb0');
   const lm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40), MAT.lagoon);
-  lm.scale.set(32, 1, 48); lm.position.set(cx, 0.2, cz); scene.add(lm);
+  lm.scale.set(32, 1, 48); lm.position.set(cx, 0.2, cz); scene.add(lm); WD.lagoonE = { x: cx, z: cz, rx: 32, rz: 48 };
   for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, x = cx + Math.cos(a) * 37, z = cz + Math.sin(a) * 54; inst('lounge', mtx(x, 0.2, z, -a + Math.PI / 2), '#ffffff'); if (k % 2) { inst('umbP', mtx(x + 1, 0, z, 0, 1, 2.6, 1), '#dddddd'); inst('umbC', mtx(x + 1, 2.6, z, 0, 1.2, 1, 1.2), '#ffffff'); } }
   sign(scene, 'Crystal Lagoon', '#ffffff', '#0d7f8c', cx, 3, z1 - 0.6, 0, 8, 1.2);
   WD.pos.lagoon = { x: cx, z: z1 - 4 };
@@ -704,7 +709,7 @@ function buildWorld(scene) {
   cm(new THREE.BoxGeometry(260, 60, 120), 0, 30, 0); cm(new THREE.BoxGeometry(90, 40, 90), 0, 80, 0); cm(new THREE.SphereGeometry(42, 20, 10, 0, 6.3, 0, 1.6), 0, 100, 0);
   for (const s of [-1, 1]) { cm(new THREE.SphereGeometry(22, 14, 8, 0, 6.3, 0, 1.6), s * 50, 100, 0); cm(new THREE.CylinderGeometry(4, 5, 150, 8), s * 52, 135, 52); cm(new THREE.ConeGeometry(5, 26, 8), s * 52, 223, 52); }
   lamps(); flushInst(scene); parkedBatch(scene);
-  makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
+  WD.poolPts.push(...SHOP_POOLS); makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
   const CAST = { plaster: 1, classic: 1, brick: 1, glass: 1, villa: 1, plain: 1 };
   for (const k in BATCH) { const { kind, b } = BATCH[k]; if (!b.p.length) continue; const m = b.mesh(MAT[kind], !!CAST[kind]); if (kind === 'neon') m.receiveShadow = false; scene.add(m); }
   scene.updateMatrixWorld(true); buildCullList(scene);

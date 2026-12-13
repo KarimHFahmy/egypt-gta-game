@@ -51,13 +51,18 @@ function waterMat(o = {}) {
         vec2 p = vW.xz * scale;
         vec2 g = wv(p, normalize(vec2(1.0, 0.35)), 0.9, 1.2, 0.05) + wv(p, normalize(vec2(-0.4, 1.0)), 1.7, 1.9, 0.03)
                + wv(p, normalize(vec2(0.8, -0.6)), 3.1, 2.6, 0.016) + wv(p, normalize(vec2(-0.9, -0.2)), 5.3, 3.4, 0.008);
-        vec3 n = normalize(vec3(g.x * amp, 1.0, g.y * amp));
-        vec3 v = normalize(cameraPosition - vW);
+        float fd = length(cameraPosition - vW), fk = amp / (1.0 + fd * 0.012); // calmer far away: no sub-pixel ripples to alias
+        vec3 n = normalize(vec3(g.x * fk, 1.0, g.y * fk));
+        vec3 v = (cameraPosition - vW) / fd;
         float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
         vec3 col = mix(deep * mix(glow, 1.0, dayK), sky, 0.12 + 0.8 * fres); // the body colour is lit water: it fades with daylight
         float spec = pow(max(dot(reflect(-sunDir, n), v), 0.0), 220.0) * smoothstep(-0.02, 0.1, sunDir.y);
         col += sunCol * spec * 6.0;
-        col += vec3(1.0, 0.72, 0.38) * lights * 0.18 * pow(max(0.0, sin(vW.z * 0.9 + g.x * 40.0) * sin(vW.x * 0.35 + time * 0.7)), 6.0);
+        // night: the skyline's lights reflected in the ripples. Only reflections that graze the horizon pick them up,
+        // so they stretch into vertical streaks toward the viewer instead of tiling the surface.
+        vec3 rf = reflect(-v, n); float band = smoothstep(0.0, 0.025, rf.y) * (1.0 - smoothstep(0.05, 0.2, rf.y));
+        float az = atan(rf.x, rf.z), lamp = pow(max(0.0, sin(az * 38.0 + 0.4) * sin(az * 13.0 + 1.3)), 10.0);
+        col += vec3(1.0, 0.74, 0.42) * lights * band * (0.08 + 1.4 * lamp);
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }`,
