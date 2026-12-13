@@ -78,6 +78,7 @@ const REGION_MSG = {
   desert: [{ ar: 'طريق مصر إسكندرية الصحراوي', en: 'Cairo–Alexandria Desert Road' }, { ar: 'صحرا… وإعلانات شاليهات على مد الشوف', en: 'Desert… and chalet billboards as far as the eye can see' }],
   good: [{ ar: 'الساحل الطيب', en: 'Good Sahel' }, { ar: 'الشمسية بخمسين… والبحر ببلاش', en: 'Umbrella for fifty… the sea is free' }],
   evil: [{ ar: 'الساحل الشرير', en: 'Evil Sahel' }, { ar: 'الكوباية بمرتب شهر', en: 'One drink: a month\'s salary' }],
+  delta: [{ ar: 'الدلتا', en: 'The Nile Delta' }, { ar: 'أرض زراعية… وعليها يافطة «قريبًا: كومباوند»', en: 'Farmland… with a "Coming soon: a compound" sign on it' }],
 };
 
 // Ambient chatter. Egypt people talk Franco in the Arabic build: that's the joke.

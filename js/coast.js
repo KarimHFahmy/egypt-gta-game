@@ -30,7 +30,7 @@ function hazeAt(x, z) {
 // named stretches of the trip, for arrival banners (null: use the zone's banner)
 function regionAt(x, z) {
   if (z > -440) return null;
-  if (z > -1110) return x > NC.DX - 60 && x < NC.DX + 60 ? 'desert' : null;
+  if (z > -1110) return x > NC.DELTA ? 'delta' : 'desert'; // the whole band: off the road it's still the desert, not the corniche
   if (x > NC.EVIL[0] && x < NC.EVIL[1]) return z < NC.WALLZ ? null : 'evil';
   if (x > NC.GOOD[0] && x < NC.ALEX) return 'good';
   return 'coast';

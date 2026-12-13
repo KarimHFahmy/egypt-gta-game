@@ -54,7 +54,7 @@ function spawnAll() {
   // player
   const pm = makePerson({ shirt: '#2f6db5', pants: '#2b3a55', hair: '#1a120c', hairStyle: 'short', skin: '#a86b45', idle: 'stand', height: 1, swag: 1.1 });
   P = { p: pm, g: pm.g, pos: V3(WD.pos.spawn.x, 0.15, WD.pos.spawn.z), yaw: -Math.PI / 2, vy: 0, y: 0, vehicle: null, ph: 0, down: 0 };
-  scene.add(P.g);
+  scene.add(P.g); heroize(P.g, true);
   // parked vehicles the story uses
   const park = (t, x, z, y, o) => { const v = new Vehicle(scene, t, x, z, y, o); G.vehicles.push(v); return v; };
   park('toktok', -78, 3.4, Math.PI / 2, { color: '#b3202a' });
@@ -220,7 +220,7 @@ function startGame(lang, cont) {
   else toast(tr(STR.title), 2);
 }
 // phones and narrow windows get the compact HUD (meter in the top-left stack, nothing mid-screen)
-function layoutMode() { document.body.classList.toggle('compact', document.body.classList.contains('touch') || innerWidth <= 700); }
+function layoutMode() { document.body.classList.toggle('compact', document.body.classList.contains('touch') || innerWidth <= 700); placeToasts(); }
 addEventListener('resize', () => layoutMode());
 function setPause(v) {
   G.paused = v; $('pause').hidden = !v || !G.started;
@@ -303,7 +303,7 @@ const MIS = {
     { txt: { ar: 'امشي لقهوة عم صلاح في شارع التحرير واطلب شاي [E]', en: 'Walk to Uncle Salah\'s ahwa on Tahrir St and order tea [E]' }, at: 'ahwa', r: 3.4, act: 'e',
       done(next) { buy('ahwa', true); dialog([
         D('salah', 'صباح الفل يا ابني! الشاي ده عليا. بقى بعشرة جنيه… كان بجنيه ونص وأنا قدك.', 'Morning, son! Tea\'s on me. It\'s 10 pounds now. It was 1.50 when I was your age.'),
-        D('salah', 'سمعت العيال بيقولوا إن فيه بلدين دلوقتي: مصر… و«Egypt».', 'The kids say there are two countries now: Masr… and "Egypt".'),
+        D('salah', 'بلد واحد يا ابني، بس بقى ليه وشّين: مصر… و«Egypt».', 'One country, son. But it has two faces now: Masr… and "Egypt".'),
         D('you', 'يعني إيه يا عم صلاح؟', 'Meaning what, Uncle Salah?'),
         D('salah', 'مصر هي إحنا: الميكروباص والكشري و«الدولار بكام؟». Egypt هي اللي ورا السور اللي عدّى النيل: كومباوند وساحل و«Spanish latte».', 'Masr is us: microbuses, koshary, and "what\'s the dollar at?". Egypt is behind that wall across the Nile: compounds, Sahel, Spanish latte.'),
         D('salah', 'بص فوق العمارات: الإعلانات اللي على الكورنيش متوجهة لنا إحنا. «عيش في Egypt… بعيد عن الزحمة». يعني بعيد عننا.', 'Look over the rooftops: the corniche billboards face us. "Live in Egypt, far from the crowds." Meaning far from us.'),
@@ -340,7 +340,7 @@ const MIS = {
           D('nour', 'Ma3ak change le 1000? La? Okay, keep 5 ya3ni. Tip.', 'Got change for 1000? No? Okay, keep 5. Tip.'),
           D('you', '(الطلب بـ٦٠ والبقشيش ٥. الـ Spanish latte اللي في إيدها بـ١٨٥.)', '(The order is 60. The tip is 5. The Spanish latte in her hand is 185.)'),
           D('nour', 'Actually, enta shaklak nice. 3ayez teshta3al driver 3andena? 15k fel shahr, w oda fel staff wing.', 'Actually, you seem nice. Want to be our driver? 15k a month, and a room in the staff wing.', [
-            { ar: 'موافق — Deal', en: 'Deal', fn() { G.flags.staff = true; earn(1500); shift(15); }, then: [D('nour', 'Yay! Security will let you through el main gate now. Welcome to Egypt, kinda.', 'Yay! Security will let you through the main gate now. Welcome to Egypt, kind of.')] },
+            { ar: 'موافق — Deal', en: 'Deal', fn() { G.flags.staff = true; earn(1500); shift(15); }, then: [D('nour', 'Yay! Here\'s 1,500 mo2adam. Security will let you through el main gate now. Welcome to Egypt, kinda.', 'Yay! Here\'s 1,500 up front. Security will let you through the main gate now. Welcome to Egypt, kind of.')] },
             { ar: 'شكرًا، أنا عندي شغلي', en: 'Thanks, I have my own work', fn() { G.flags.declined = true; shift(-5); }, then: [D('nour', 'Okay, so random. Bye!', 'Okay, so random. Bye!')] },
           ]),
         ], () => { earn(45); next(); }); } },
@@ -546,7 +546,7 @@ function toggleVehicle() {
     say(ped, line(mpick(zone === 'egypt' ? JACK_EGYPT : JACK_LINES)), 3); addHeat(1);
     setTimeout(() => aiCar(v.type, zone, false), 3000);
   }
-  P.vehicle = v; v.speed = v.speed || 0;
+  P.vehicle = v; v.speed = v.speed || 0; heroize(v.g, true);
   if (v.rider) v.seatPerson(P.p);
   else P.g.visible = false;
   AU.setStation(zoneAt(v.pos.x, v.pos.z) === 'egypt' ? 2 : (v.type === 'cart' ? 0 : 1));
@@ -557,7 +557,7 @@ function exitVehicle() {
   const v = P.vehicle;
   P.vehicle = null; AU.setStation(0); AU.engine(false, 0, 1, v.type);
   if (P.g.parent !== scene) { P.g.parent.remove(P.g); scene.add(P.g); }
-  P.g.visible = true; stand(P.p);
+  P.g.visible = true; stand(P.p); heroize(v.g, false);
   const side = v.d.w / 2 + 0.9; P.pos.set(v.pos.x + Math.cos(v.yaw) * side, 0, v.pos.z - Math.sin(v.yaw) * side); P.y = 0;
   COL.push(P.pos, 0.45); P.yaw = v.yaw;
   // the sayes appears out of nowhere
@@ -595,9 +595,23 @@ function bubbles(dt) {
   }
 }
 function toast(text, dur = 2, kind = '') {
-  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text; $('toasts').appendChild(el);
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text; $('toasts').appendChild(el); placeToasts();
   setTimeout(() => el.classList.add('out'), dur * 1000); setTimeout(() => el.remove(), dur * 1000 + 500);
   while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+}
+// compact HUD: the top-left stack runs far down a phone screen, so toasts go in the free gap between the
+// top blocks (landscape) or just under them (portrait), never over the mission panel
+let toastAt = '';
+function placeToasts() {
+  const t = $('toasts');
+  if (!document.body.classList.contains('compact')) { if (toastAt) { t.style.cssText = ''; toastAt = ''; } return; }
+  const W = innerWidth; let L = 8, R = W - 8, bot = 0;
+  for (const e of [document.querySelector('.tl'), $('mmWrap'), $('place'), document.querySelector('.tr-btns')]) {
+    const r = e.getBoundingClientRect(); if (!r.height) continue;
+    bot = Math.max(bot, r.bottom); if (r.left + r.right < W) L = Math.max(L, r.right + 10); else R = Math.min(R, r.left - 10);
+  }
+  const at = R - L >= 160 ? `top:12px;left:${Math.round((L + R) / 2)}px;width:${Math.round(R - L)}px` : `top:${Math.round(bot + 8)}px`;
+  if (at !== toastAt) { t.style.cssText = at; toastAt = at; }
 }
 function banner(a, b) { $('bannerA').textContent = a; $('bannerB').textContent = b; const el = $('banner'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function popMoney(t, c) { const el = document.createElement('div'); el.className = 'pop'; el.textContent = t; el.style.color = c; $('moneyBox').appendChild(el); setTimeout(() => el.remove(), 1400); }
@@ -916,15 +930,14 @@ function lighting() {
 }
 
 // ---------- night: lights that travel with the player ----------
-// A moving vehicle carries live lights; the hero gets a motivated fill (city glow from the camera side) and a cool
-// moonlit rim from behind, so they separate from a dark street without glowing themselves. Created once and kept
-// in the scene (at zero by day) so the shaders' light count never changes and nothing recompiles at dusk.
+// The player's vehicle carries a live headlight; the player (and that vehicle) get a warm fill from the camera side
+// and a cool moonlit rim through their own materials (heroize), so they separate from a dark street. The spotlight
+// is created once and kept in the scene (at zero by day) so the light count never changes and nothing recompiles.
 const NIGHT = { dark: 0 };
-const PL = {}, HEADK = { toktok: 0.55, golf: 0.45, scooter: 0.6, cart: 0.12 }, _pc = new THREE.Vector3();
+const PL = {}, HEADK = { toktok: 0.55, golf: 0.45, scooter: 0.6, cart: 0.12 };
 function makePlayerLights() {
   PL.head = new THREE.SpotLight('#fff0d8', 0, 70, 0.5, 0.65, 2); PL.head.castShadow = false;
-  PL.fill = new THREE.PointLight('#ffd2a0', 0, 12, 2); PL.rim = new THREE.PointLight('#a9c1ff', 0, 10, 2);
-  scene.add(PL.head, PL.head.target, PL.fill, PL.rim);
+  scene.add(PL.head, PL.head.target);
 }
 function playerLights(dark) {
   const v = P.vehicle, c = v ? v.pos : P.pos;
@@ -933,10 +946,8 @@ function playerLights(dark) {
     PL.head.position.set(c.x + fx * n, c.y + 0.9, c.z + fz * n); PL.head.target.position.set(c.x + fx * (n + 18), c.y, c.z + fz * (n + 18));
     PL.head.intensity = dark * 320 * (HEADK[v.type] ?? 1);
   } else PL.head.intensity = 0;
-  _pc.set(cam.position.x - c.x, 0, cam.position.z - c.z); if (_pc.lengthSq() < 1e-4) _pc.set(0, 0, 1); _pc.normalize();
-  const s = v ? Math.max(1.3, v.d.len / 3) : 1;
-  PL.fill.position.set(c.x + _pc.x * 2.6 * s, c.y + 3.6 * s, c.z + _pc.z * 2.6 * s); PL.fill.distance = 13 * s; PL.fill.intensity = dark * 8.5 * s * s;
-  PL.rim.position.set(c.x - _pc.x * 2.2 * s, c.y + 2.4 * s, c.z - _pc.z * 2.2 * s); PL.rim.distance = 10 * s; PL.rim.intensity = dark * 10 * s * s;
+  HERO_U.uHeroFill.value.setRGB(1.0, 0.86, 0.7).multiplyScalar(dark * 0.34);
+  HERO_U.uHeroRim.value.setRGB(0.5, 0.64, 1.0).multiplyScalar(dark * 0.55);
 }
 
 // ---------- where am I: nearest real street + district ----------
@@ -944,7 +955,7 @@ function placeName(x, z) {
   const A = L.lang === 'ar' ? 0 : 1, d = districtAt(x, z); let best = null, bd = 14;
   const near = (tab, v, key) => { for (const k in tab) { const dd = Math.abs(+k - v); if (dd < bd) { bd = dd; best = tab[k]; } } };
   if (z > WD.CITYN && x < -35) { near(STREETS.x, x); near(STREETS.z, z); }
-  else if (x > 35 && x < 100) { if (Math.abs(x - 50) < 12) best = STREETS.x[50]; for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
+  else if (x > 35 && x < 100 && z > WD.CITYN - 5) { if (Math.abs(x - 50) < 12) best = STREETS.x[50]; for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
   else if (x > -35 && x <= 35) { for (const k in STREETS.bridge) if (Math.abs(+k - z) < 10) best = STREETS.bridge[k]; }
   else if (d[1].startsWith('Fifth')) { const sx = {}; for (const k of WD.CX) sx[k] = STREETS.x[k]; near(sx, x); near(STREETS.zE, z); }
   return best && best[A] !== d[A] ? `${best[A]} · ${d[A]}` : d[A];
@@ -972,6 +983,7 @@ function hud(force) {
     $('mText').className = MS.hint ? 'warn' : '';
     $('mTimer').textContent = MS.timer > 0 ? `${tr(STR.timeLeft)} ${num(Math.floor(MS.timer / 60))}:${num(Math.floor(MS.timer % 60), 0).padStart(2, L.lang === 'ar' ? '٠' : '0')}` : '';
   } else mp.hidden = true;
+  if ($('toasts').childElementCount) placeToasts();
   // vehicle
   const v = P.vehicle; $('speedo').hidden = !v;
   if (v) { $('spd').textContent = num(Math.round(Math.abs(v.speed) * 3.6)); $('vname').textContent = tr(v.d.name); $('radio').textContent = tr(RADIO[AU.station]); }
@@ -1055,7 +1067,8 @@ function showEnding() {
   const body = {
     masr: [`رجعت للقهوة. عم صلاح صب لك شاي من غير ما تطلب، والشاي بقى بـ${tea}. الدولار بقى ${usd}، ولسه فيه حد بيسألك بكام.`, `You went back to the ahwa. Uncle Salah poured your tea without asking; it's ${tea} now. The dollar is at ${usd}, and someone still asks you what it's at.`],
     egypt: [`اتعلمت تقول literally من غير ما تضحك. الأمن بيقولك Welcome back. بس كل ما الـ Spanish latte يغلى، بتفتكر الكشري اللي بقى بـ${kosh}.`, `You learned to say "literally" with a straight face. Security says "welcome back". But every time the Spanish latte goes up, you remember koshary, now ${kosh}.`],
-    both: ['بتشتغل في Egypt وبتنام في مصر. بتعدي الكوبري مرتين في اليوم، ومش متأكد أنهي ناحية هي الحقيقية. يمكن الاتنين.', 'You work in Egypt and sleep in Masr. You cross the bridge twice a day and can\'t say which side is the real one. Maybe both.'],
+    both: f.staff ? ['بتشتغل في Egypt وبتنام في مصر. بتعدي الكوبري مرتين في اليوم، ومش متأكد أنهي ناحية هي الحقيقية. يمكن الاتنين.', 'You work in Egypt and sleep in Masr. You cross the bridge twice a day and can\'t say which side is the real one. Maybe both.']
+      : ['بتعدي الكوبري كل يوم: من ناحية الطوب الأحمر للناحية الإزاز وبالعكس، ومش متأكد أنهي ناحية هي الحقيقية. يمكن الاتنين.', 'You cross the bridge every day, from the red-brick side to the glass side and back, and can\'t say which side is the real one. Maybe both.'],
   }[e];
   const extra = [];
   if (f.generous) extra.push(['حمادة لسه بيقول للموقف كله إنك «ابن أصول».', 'Hamada still tells the whole stand you\'re "from good stock".']);
@@ -1066,7 +1079,7 @@ function showEnding() {
   else if (f.covered) extra.push(['الحاج رضا لسه عليه خمسين ليك. هيدفعهم «أول الشهر».', 'Hajj Reda still owes you 50. He\'ll pay "on the 1st".']);
   if (f.truth) extra.push(['أم حسن عملت للحاج رضا محاضرة سمعها الشارع كله.', 'Om Hassan lectured Hajj Reda so loudly the whole street heard.']);
   if (f.invited) extra.push(['ياسمين وصحابها جم الساحل الطيب وأكلوا درة. نزلوا ستوري: «so authentic».', 'Yasmine and friends came to Good Sahel for corn. Their story caption: "so authentic".']);
-  if (f.stayed) extra.push(['فضلت في الحفلة. التذكرة كانت بمرتب ٣ شهور… بس الأغاني كانت حلوة.', 'You stayed at the party. The ticket cost three months\' pay… but the music was good.']);
+  if (f.stayed) extra.push(['فضلت في الحفلة. ماقدرتش تشتري ولا كوباية… بس الأغاني كانت حلوة.', 'You stayed at the party. You couldn\'t afford a single drink… but the music was good.']);
   if (G.stats.sayes) extra.push([`دفعت للسايس ${num(G.stats.sayes)} مرة. محدش عارف هو بيظهر منين.`, `You paid the parking guy ${G.stats.sayes} times. Nobody knows where he comes from.`]);
   const pct = Math.round((G.priceIdx - 1) * 100);
   const stats = [`في ${num(G.day)} يوم: الأسعار زادت ${num(pct)}٪، والدولار من ٤٩٫٦٠ لـ ${usd}، واتسألت «الدولار بكام؟» ${num(G.stats.asked)} مرة.`, `In ${G.day} day(s), prices rose ${pct}%, the dollar went from 49.60 to ${usd}, and you were asked "what's the dollar at?" ${G.stats.asked} times.`];

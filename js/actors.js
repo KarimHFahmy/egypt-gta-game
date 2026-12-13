@@ -30,7 +30,36 @@ PARKED_M.onBeforeCompile = sh => {
 PARKED_M.customProgramCacheKey = () => 'lodveh';
 const ENV_MATS = [CLS.paint, CLS.chrome, CLS.glass, CLS.tint, PARKED_M];
 function setActorEnv(tex) { for (const m of ENV_MATS) { m.envMap = tex; m.needsUpdate = true; } }
-function setActorEnvLevel(k) { CLS.paint.envMapIntensity = PARKED_M.envMapIntensity = k; CLS.chrome.envMapIntensity = k * 1.2; CLS.glass.envMapIntensity = CLS.tint.envMapIntensity = k * 1.4; }
+function setActorEnvLevel(k) { CLS.paint.envMapIntensity = PARKED_M.envMapIntensity = k; CLS.chrome.envMapIntensity = k * 1.2; CLS.glass.envMapIntensity = CLS.tint.envMapIntensity = k * 1.4;
+  for (const h of HERO_M.values()) h.envMapIntensity = h.userData.base.envMapIntensity; }
+
+// Hero lighting. three.js has no light linking, so instead of extra scene lights (which would also light every wall
+// near the camera) the player's character and current vehicle get cloned materials with a camera-side fill and a
+// fresnel rim. lighting() sets their strength from how dark it is; by day both are zero.
+const HERO_U = { uHeroFill: { value: new THREE.Color(0, 0, 0) }, uHeroRim: { value: new THREE.Color(0, 0, 0) } };
+const HERO_M = new Map();
+function heroMat(m) {
+  if (m === lightM || m === tailM || !m.isMeshStandardMaterial) return m;
+  let h = HERO_M.get(m); if (h) return h;
+  h = m.clone(); h.userData.base = m;
+  h.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, HERO_U);
+    sh.fragmentShader = 'uniform vec3 uHeroFill;\nuniform vec3 uHeroRim;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { vec3 hv = normalize(vViewPosition);
+        float hf = 0.4 + 0.6 * max(dot(normal, normalize(vec3(0.35, 0.7, 0.6))), 0.0);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * uHeroFill * hf;
+        reflectedLight.directSpecular += uHeroRim * pow(1.0 - clamp(dot(normal, hv), 0.0, 1.0), 2.6); }`);
+  };
+  h.customProgramCacheKey = () => 'hero';
+  HERO_M.set(m, h); return h;
+}
+function heroize(root, on) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (on) { if (!o.userData.mat0) { o.userData.mat0 = o.material; o.material = heroMat(o.material); } }
+    else if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; }
+  });
+}
 const COLC = {};
 const col = c => COLC[c] || (COLC[c] = new THREE.Color(c));
 const shade = (c, k) => '#' + col(c).clone().convertLinearToSRGB().multiplyScalar(k).convertSRGBToLinear().getHexString();

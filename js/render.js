@@ -96,7 +96,6 @@ function applyQuality(renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, RD.high ? (coarse ? 1.5 : 1.75) : 1));
   renderer.setSize(innerWidth, innerHeight);
   renderer.setEffects(RD.high ? [RD.bloom, RD.grade] : [RD.grade]);
-  if (typeof PL !== 'undefined' && PL.rim) { if (RD.high) scene.add(PL.rim); else scene.remove(PL.rim); } // fast mode: no rim light
   if (sun) { const s = RD.high ? 2048 : 1024; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
 }
 
