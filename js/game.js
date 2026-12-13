@@ -31,12 +31,13 @@ async function init() {
   sun = new THREE.DirectionalLight('#fff1d6', 3); sun.castShadow = true;
   const sc = sun.shadow.camera; sc.left = -SHADOW_R; sc.right = SHADOW_R; sc.top = SHADOW_R; sc.bottom = -SHADOW_R; sc.near = 1; sc.far = 520; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun); scene.add(sun.target);
+  makePlayerLights();
   setupPost(renderer);
   buildWorld(scene);
   setActorEnv(makeEnvMap(renderer)); initFarTraffic(scene);
   clock = new THREE.Timer(); clock.connect(document);
   spawnAll();
-  makeBlobs(scene, 160);
+  makeBlobs(scene, 160); makeBeams(scene, 48);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   bindInput();
   applyLang();
@@ -862,7 +863,7 @@ const SHADOW_R = 70;
 let EXs = 0;
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C('#3f86cf'), dayHzM: C('#e9d3ab'), dayHzE: C('#cfe6f6'), setTop: C('#3a4a8a'), setHz: C('#f59a52'), nightTop: C('#04070f'), nightHz: C('#141c33'),
-  sunDay: C('#fff2dc'), sunSet: C('#ff9a4d'), moon: C('#9fb6ff'), hemiDay: C('#fdf3e3'), hemiNight: C('#2a3a66'), gndDay: C('#8f7756'), gndNight: C('#1a1712') };
+  sunDay: C('#fff2dc'), sunSet: C('#ff9a4d'), moon: C('#9fb6ff'), hemiDay: C('#fdf3e3'), hemiNight: C('#33467c'), gndDay: C('#8f7756'), gndNight: C('#1a1712') };
 const _sd = new THREE.Vector3(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lighting() {
   const t = G.dayT, el = Math.sin((t - 0.25) * Math.PI * 2), day = clamp(el * 2.6 + 0.25, 0, 1), dusk = clamp(1 - Math.abs(el) * 4, 0, 1), night = 1 - day;
@@ -880,26 +881,52 @@ function lighting() {
   const moonUp = el < -0.05, ld = moonUp ? _sd.clone().negate() : _sd.clone(); ld.y = Math.max(ld.y, 0.16); ld.normalize();
   const snap = (2 * SHADOW_R) / sun.shadow.mapSize.x, tx = Math.round(P.pos.x / snap) * snap, tz = Math.round(P.pos.z / snap) * snap;
   sun.target.position.set(tx, 0, tz); sun.position.set(tx + ld.x * 260, ld.y * 260, tz + ld.z * 260);
-  if (moonUp) { sun.color.copy(SKY.moon); sun.intensity = 0.55; }
+  if (moonUp) { sun.color.copy(SKY.moon); sun.intensity = 0.8; }
   else { sun.color.copy(SKY.sunDay).lerp(SKY.sunSet, dusk); sun.intensity = 0.3 + 3.1 * day; }
   sun.shadow.intensity = moonUp ? 0.5 : 0.78 + 0.1 * ex;
   hemi.color.copy(SKY.hemiNight).lerp(SKY.hemiDay, day).lerp(SKY.setHz, dusk * 0.25); hemi.groundColor.copy(SKY.gndNight).lerp(SKY.gndDay, day);
   hemi.intensity = 0.95 + 0.85 * day; setActorEnvLevel(lerp(0.12, 1, day));
   // water
-  for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; }
+  for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; u.dayK.value = day; }
   // the city lights up as it gets properly dark (smoothstep on darkness, not a linear fade)
   let dark = clamp(1 - day * 1.3, 0, 1); dark = dark * dark * (3 - 2 * dark);
   for (const m of WD.mats) m.emissiveIntensity = dark * (m === MAT.shop ? 0.62 : 1.0);
   for (const m of WD.signs) m.emissiveIntensity = dark * 0.55;
   if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark));
-  if (RD.pools) RD.pools.material.opacity = dark * 0.3;
+  if (RD.pools) RD.pools.material.opacity = dark * 0.42;
+  NIGHT.dark = dark;
   MAT.neon.color.setScalar(lerp(0.7, 3.2, dark));
   lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2; LOD_U.uHead.value = lightM.emissiveIntensity; LOD_U.uTail.value = tailM.emissiveIntensity;
   // grade: warm dusty Masr, clean saturated Egypt, cool nights
   if (RD.grade) { const u = RD.grade.uniforms;
     u.tint.value.set(lerp(1.05, 0.99, ex) * lerp(1, 0.92, night), 1.0, lerp(0.93, 1.03, ex) * lerp(1, 1.1, night)); u.sat.value = lerp(1.0, 1.16, ex) * lerp(1, 0.9, night); u.vig.value = 0.3 + 0.12 * night; }
+  playerLights(dark);
   if (RD.bloom) { RD.bloom.strength = lerp(0.3, 0.5, dark); RD.bloom.threshold = lerp(2.2, 0.95, dark); RD.bloom.radius = lerp(0.5, 0.35, dark); }
-  renderer.toneMappingExposure = lerp(1.0, 1.12, dark);
+  renderer.toneMappingExposure = lerp(1.0, 1.22, dark); // the eye adapts to the dark
+}
+
+// ---------- night: lights that travel with the player ----------
+// A moving vehicle carries live lights; the hero gets a motivated fill (city glow from the camera side) and a cool
+// moonlit rim from behind, so they separate from a dark street without glowing themselves. Created once and kept
+// in the scene (at zero by day) so the shaders' light count never changes and nothing recompiles at dusk.
+const NIGHT = { dark: 0 };
+const PL = {}, HEADK = { toktok: 0.55, golf: 0.45, scooter: 0.6, cart: 0.12 }, _pc = new THREE.Vector3();
+function makePlayerLights() {
+  PL.head = new THREE.SpotLight('#fff0d8', 0, 70, 0.5, 0.65, 2); PL.head.castShadow = false;
+  PL.fill = new THREE.PointLight('#ffd2a0', 0, 12, 2); PL.rim = new THREE.PointLight('#a9c1ff', 0, 10, 2);
+  scene.add(PL.head, PL.head.target, PL.fill, PL.rim);
+}
+function playerLights(dark) {
+  const v = P.vehicle, c = v ? v.pos : P.pos;
+  if (v) { // headlights from the nose, aimed down the road
+    const fx = fwdX(v.yaw), fz = fwdZ(v.yaw), n = v.d.len / 2;
+    PL.head.position.set(c.x + fx * n, c.y + 0.9, c.z + fz * n); PL.head.target.position.set(c.x + fx * (n + 18), c.y, c.z + fz * (n + 18));
+    PL.head.intensity = dark * 320 * (HEADK[v.type] ?? 1);
+  } else PL.head.intensity = 0;
+  _pc.set(cam.position.x - c.x, 0, cam.position.z - c.z); if (_pc.lengthSq() < 1e-4) _pc.set(0, 0, 1); _pc.normalize();
+  const s = v ? Math.max(1.3, v.d.len / 3) : 1;
+  PL.fill.position.set(c.x + _pc.x * 2.6 * s, c.y + 3.6 * s, c.z + _pc.z * 2.6 * s); PL.fill.distance = 13 * s; PL.fill.intensity = dark * 8.5 * s * s;
+  PL.rim.position.set(c.x - _pc.x * 2.2 * s, c.y + 2.4 * s, c.z - _pc.z * 2.2 * s); PL.rim.distance = 10 * s; PL.rim.intensity = dark * 10 * s * s;
 }
 
 // ---------- where am I: nearest real street + district ----------
@@ -1049,7 +1076,7 @@ function attract(dt) {
 }
 
 // contact shadows for everything that moves
-const BL = [];
+const BL = [], BM = [];
 function blobsUpdate() {
   BL.length = 0;
   for (const v of G.vehicles) if (v.g.visible) BL.push([v.pos.x, v.pos.z, v.yaw, v.d.w * 1.5, v.d.len * 1.25, v.pos.y]);
@@ -1057,6 +1084,10 @@ function blobsUpdate() {
   for (const k in G.npcs) { const n = G.npcs[k]; if (n.g.visible) BL.push([n.pos.x, n.pos.z, 0, 1.1, 1.1, n.pos.y]); }
   if (!P.vehicle) BL.push([P.pos.x, P.pos.z, 0, 1.15, 1.15, groundY(P.pos.x, P.pos.z)]);
   updateBlobs(BL, P.pos.x, P.pos.z);
+  // traffic headlights reach the road at night (the player's own car has a real spotlight instead)
+  BM.length = 0;
+  if (NIGHT.dark > 0.01) for (const v of G.vehicles) if (v.ai && v.g.visible && v.type !== 'cart') { const k = HEADK[v.type] ?? 1; BM.push([v.pos.x, v.pos.z, v.yaw, v.d.len / 2, v.pos.y, (v.d.w + 3.4) * (0.6 + 0.4 * k), 14 * (0.55 + 0.45 * k)]); }
+  updateBeams(BM, P.pos.x, P.pos.z, NIGHT.dark * 0.36);
 }
 
 // ---------- main loop ----------

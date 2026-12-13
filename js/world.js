@@ -132,7 +132,7 @@ function makeMaterials() {
     tile: new THREE.MeshLambertMaterial({ map: tileTex(), vertexColors: true }),
     grass: new THREE.MeshLambertMaterial({ map: grassTex(), vertexColors: true }),
     signs: new THREE.MeshLambertMaterial({ map: streetSignAtlas(), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0 }),
-    sea: waterMat({ deep: '#1d6d86', amp: 1, scale: 0.6 }), nile: waterMat({ deep: '#2a6f6a', amp: 0.8, scale: 1 }), lagoon: waterMat({ deep: '#21b8c4', amp: 0.4, scale: 1.4 }),
+    sea: waterMat({ deep: '#1d6d86', amp: 1, scale: 0.6 }), nile: waterMat({ deep: '#2a6f6a', amp: 0.8, scale: 1 }), lagoon: waterMat({ deep: '#21b8c4', amp: 0.4, scale: 1.4, glow: 0.24 }),
     neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
   MAT.signs.emissiveMap = MAT.signs.map; WD.signs.push(MAT.signs);
@@ -433,6 +433,17 @@ function cornicheEast(scene) {
   WD.pedRects.push({ x0: 60, x1: 96, z0: -385, z1: 395, zone: 'mid' });
 }
 
+// Screen-door fade for anything within a few metres of the camera (interleaved-gradient-noise dither).
+function nearFade(m, near = 2.2, far = 6.5) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying float vCamD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCamD = -mvPosition.z;');
+    sh.fragmentShader = 'varying float vCamD;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float fadeK = smoothstep(${near.toFixed(2)}, ${far.toFixed(2)}, vCamD);
+      if (fadeK < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > fadeK) discard;`);
+  };
+  m.customProgramCacheKey = () => 'nearfade' + near + far;
+}
+
 // ---------- lamps (instanced) ----------
 function lamps() {
   const pts = [];
@@ -440,10 +451,12 @@ function lamps() {
   for (const x of WD.CX) for (let z = -295; z <= 295; z += 28) pts.push([x - 7.5, z]);
   for (let x = -40; x <= 40; x += 20) for (const z of WD.BR) pts.push([x, z - 8.6], [x, z + 8.6]);
   for (const x of WD.RXM) for (let z = -380; z <= 390; z += 38) if (!WD.ZS.some(zz => Math.abs(zz - z) < 9)) pts.push([x + hwOf(x) + 0.5, z]);
+  // Masr's cross streets get lamps too (one side, as in Dokki), so the roads you drive at night aren't black
+  for (const z of WD.ZS) for (let x = -392; x <= -58; x += 34) if (!WD.RXM.some(xx => Math.abs(xx - x) < 11)) pts.push([x, z + 7.5]);
   coastLampPts(pts);
   const pools = [];
   for (const [x, z] of pts) { const y = groundY(x, z), masr = x < -45; inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), masr ? '#e6fff2' : '#ffe0b0');
-    pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 11 : 13, masr ? '#a8ffd0' : '#ffb35c']); }
+    pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 15 : 14, masr ? '#b8ffd8' : '#ffb35c']); }
   WD.poolPts = pools;
 }
 
@@ -558,6 +571,8 @@ function flushInst(scene) {
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
     dune: [new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial()],
   };
+  // foliage between the camera and the player dissolves (dithered, so no sorting) instead of filling the screen
+  for (const k of ['treeC', 'palmC', 'treeT', 'palmT']) nearFade(D[k][1]);
   // one InstancedMesh per prop kind per 450 m cell, so whole cells drop out of the frustum (and the shadow pass)
   for (const k in INST) {
     const [g, m] = D[k], cells = {};

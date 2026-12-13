@@ -1,7 +1,7 @@
 'use strict';
 // ---------- rendering: sky dome, water, post effects, contact shadows, light pools ----------
 // Pipeline (three r187): scene -> HDR half-float target (MSAA) -> bloom -> colour grade -> ACES tone mapping -> sRGB.
-const RD = { sky: null, waters: [], bloom: null, grade: null, blobs: null, pools: null, high: true };
+const RD = { sky: null, waters: [], bloom: null, grade: null, blobs: null, pools: null, beams: null, high: true };
 
 // Sky: gradient dome + sun disc and glow (HDR, so bloom picks up the sun) + moon + stars.
 function makeSky(scene) {
@@ -35,7 +35,7 @@ function waterMat(o = {}) {
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       time: { value: 0 }, deep: { value: new THREE.Color(o.deep || '#1f6f7c') }, sky: { value: new THREE.Color('#9cc9e0') }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
-      sunCol: { value: new THREE.Color(1, 1, 1) }, amp: { value: o.amp ?? 1 }, scale: { value: o.scale ?? 1 }, lights: { value: 0 },
+      sunCol: { value: new THREE.Color(1, 1, 1) }, amp: { value: o.amp ?? 1 }, scale: { value: o.scale ?? 1 }, lights: { value: 0 }, dayK: { value: 1 }, glow: { value: o.glow ?? 0.12 },
     }]),
     vertexShader: `
       varying vec3 vW;
@@ -44,7 +44,7 @@ function waterMat(o = {}) {
       #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float time, amp, scale, lights; uniform vec3 deep, sky, sunDir, sunCol; varying vec3 vW;
+      uniform float time, amp, scale, lights, dayK, glow; uniform vec3 deep, sky, sunDir, sunCol; varying vec3 vW;
       #include <fog_pars_fragment>
       vec2 wv(vec2 p, vec2 d, float k, float s, float a){ float ph = dot(d, p) * k + time * s; return -a * k * cos(ph) * d; }
       void main(){
@@ -54,7 +54,7 @@ function waterMat(o = {}) {
         vec3 n = normalize(vec3(g.x * amp, 1.0, g.y * amp));
         vec3 v = normalize(cameraPosition - vW);
         float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        vec3 col = mix(deep, sky, 0.12 + 0.8 * fres);
+        vec3 col = mix(deep * mix(glow, 1.0, dayK), sky, 0.12 + 0.8 * fres); // the body colour is lit water: it fades with daylight
         float spec = pow(max(dot(reflect(-sunDir, n), v), 0.0), 220.0) * smoothstep(-0.02, 0.1, sunDir.y);
         col += sunCol * spec * 6.0;
         col += vec3(1.0, 0.72, 0.38) * lights * 0.18 * pow(max(0.0, sin(vW.z * 0.9 + g.x * 40.0) * sin(vW.x * 0.35 + time * 0.7)), 6.0);
@@ -91,6 +91,7 @@ function applyQuality(renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, RD.high ? (coarse ? 1.5 : 1.75) : 1));
   renderer.setSize(innerWidth, innerHeight);
   renderer.setEffects(RD.high ? [RD.bloom, RD.grade] : [RD.grade]);
+  if (typeof PL !== 'undefined' && PL.rim) { if (RD.high) scene.add(PL.rim); else scene.remove(PL.rim); } // fast mode: no rim light
   if (sun) { const s = RD.high ? 2048 : 1024; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
 }
 
@@ -109,6 +110,31 @@ function updateBlobs(list, cx, cz) {
     if (i >= im.instanceMatrix.count) break;
     if (Math.abs(x - cx) > 90 || Math.abs(z - cz) > 90) continue;
     _bq.setFromAxisAngle(_UP, yaw); _bp.set(x, y + 0.05, z); _bs.set(w, 1, l); _bm.compose(_bp, _bq, _bs); im.setMatrixAt(i++, _bm);
+  }
+  im.count = i; im.instanceMatrix.needsUpdate = true;
+}
+// Headlight beams on the road for traffic at night: one additive instanced draw call, a soft fan per car.
+function beamTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), d = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const t = y / 127, half = 0.32 + 0.18 * Math.pow(t, 0.6), u = Math.abs(x - 31.5) / 32 / half;
+    const v = u >= 1 ? 0 : Math.pow(1 - u * u, 1.2) * Math.pow(1 - t, 1.25) * Math.min(1, t * 7);
+    const i = (y * 64 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = v * 255; d.data[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+function makeBeams(scene, n) {
+  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.86, 0.62), alphaMap: beamTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.count = 0; im.renderOrder = 2; scene.add(im); RD.beams = im;
+}
+// list entries: [x, z, yaw, noseOffset, y, width, length]
+function updateBeams(list, cx, cz, a) {
+  const im = RD.beams; if (!im) return; im.material.opacity = a; let i = 0;
+  if (a > 0.01) for (const [x, z, yaw, n, y, w, l] of list) {
+    if (i >= im.instanceMatrix.count) break;
+    if (Math.abs(x - cx) > 110 || Math.abs(z - cz) > 110) continue;
+    const o = n + l * 0.5 - 0.3; _bq.setFromAxisAngle(_UP, yaw); _bp.set(x + Math.sin(yaw) * o, y + 0.07, z + Math.cos(yaw) * o); _bs.set(w, 1, l); _bm.compose(_bp, _bq, _bs); im.setMatrixAt(i++, _bm);
   }
   im.count = i; im.instanceMatrix.needsUpdate = true;
 }
