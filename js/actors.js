@@ -732,6 +732,11 @@ class Ped {
       if (this.t < 0) { this.state = 'walk'; this.g.rotation.x = 0; this.angryT = 1.6; this.pause = 1.6; if (this.mode === 'rect') this.s = this.nearestS(); }
     } else if (this.state === 'static') {
       animPerson(this.p, dt, { pose: this.talkT > 0 ? 'talk' : this.angryT > 0 ? 'angry' : undefined, look });
+    } else if (this.state === 'goto') { // a story character walking straight to a spot, then standing there
+      const dx = this.tgt.x - this.pos.x, dz = this.tgt.z - this.pos.z, d = Math.hypot(dx, dz), sp = Math.min(1.7, d / Math.max(dt, 1e-3));
+      if (d > 0.01) { this.pos.x += dx / d * sp * dt; this.pos.z += dz / d * sp * dt; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8); }
+      animPerson(this.p, dt, { speed: sp });
+      if (d < 0.5) { this.state = 'static'; const f = this.onArrive; this.onArrive = null; if (f) f(this); }
     } else {
       let moving = true;
       if (this.pause > 0) { this.pause -= dt; moving = false; }

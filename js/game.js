@@ -65,6 +65,7 @@ function spawnAll() {
   park('suv', 60, -28, Math.PI, { color: '#0d0d0d' });
   park('suv', 190, 3.2, Math.PI / 2, { color: '#ffffff' });
   park('golf', 142, -3.2, -Math.PI / 2);
+  park('suv', WD.villa17.door.x, WD.villa17.door.z + WD.villa17.face * 11.2, Math.PI / 2, { color: '#f4f4f4' }); // the family car outside Villa 17
   // traffic
   EZ.masr = WD.edges.filter(e => e.a.zone === 'masr' && e.b.zone === 'masr');
   EZ.egypt = WD.edges.filter(e => e.a.zone === 'egypt' && e.b.zone === 'egypt');
@@ -85,7 +86,7 @@ function spawnAll() {
   npc('soheir', { hijab: '#c79a3b', galabeya: true, shirt: '#7b2d3b', pants: '#7b2d3b', bag: '#222' }, W.soheir.x, W.soheir.z, Math.PI);
   npc('reda', { galabeya: true, shirt: '#a39272', cap: '#ffffff', mustache: true, hair: '#bbb' }, W.reda.x, W.reda.z, 0);
   npc('sayed', { galabeya: true, shirt: '#5d6d7e', cap: '#e9e4d8', mustache: true }, W.corn.x + 1.8, W.corn.z + 0.5, 0);
-  const v17 = WD.villa17.door; npc('nour', { hair: '#6b4423', long: true, glasses: true, shirt: '#ffd1dc', pants: '#ffffff', bag: '#c8a27a', skin: '#c58a5c' }, v17.x + 1.2, v17.z, WD.villa17.face > 0 ? 0 : Math.PI);
+  const v17 = WD.villa17.door, nour = npc('nour', NOUR_LOOK, v17.x + 1.2, v17.z, WD.villa17.face > 0 ? 0 : Math.PI); nour.home = { x: nour.pos.x, z: nour.pos.z, yaw: nour.yaw };
   npc('yasmine', { hair: '#b08850', long: true, glasses: true, shirt: '#ffffff', pants: '#e8e3d3', skin: '#d6a27a' }, W.club.x, W.club.z - 1.5, 0);
   const guard = { shirt: '#1f1f1f', pants: '#1f1f1f', hair: '#111', glasses: true };
   npc('guard_main', guard, 103.5, -10.5, -Math.PI / 2); npc('guard_service', guard, 103.5, 140, -Math.PI / 2); npc('guard_sahel', guard, NC.GATE - 9, NC.WALLZ - 3.5, 0);
@@ -431,7 +432,9 @@ const TALK = {
   abusamir: [[() => G.done.includes('m5'), 'قلت لأم حسن إني دفعت قبل الحاج رضا؟ دي حاجة مهمة عندي.', 'Did you tell Om Hassan I paid before Hajj Reda? It matters to me.']],
   soheir: [[() => G.done.includes('m5'), 'ماقولتش لجوزي، صح؟', 'You didn\'t tell my husband, right?']],
   nour: [
-    [() => G.flags.staff, 'Yalla, we\'re late for padel. W khaly el AC sha3\'al, please.', 'Come on, we\'re late for padel. And keep the AC on, please.'],
+    [() => G.flags.staff && G.flags.padelDay !== G.day, 'Yalla, we\'re late for padel! Geeb el 3arabeya 3and el bab. W el AC sha3\'al, please.', 'Come on, we\'re late for padel! Bring the car to the door. And the AC on, please.'],
+    [() => G.flags.staff && G.flags.padelDay === G.day && !G.flags.padelMiss, 'Merci 3ala el naharda! Bokra nafs el ma3ad, okay?', 'Thanks for today! Same time tomorrow, okay?'],
+    [() => G.flags.staff && G.flags.padelDay === G.day && G.flags.padelMiss, 'Sawa2 Papi wassalni. Bokra matet2a5arsh, okay?', 'Daddy\'s driver took me. Don\'t be late tomorrow, okay?'],
     [() => G.flags.declined, 'Oh, it\'s you. Still in Masr? Cute.', 'Oh, it\'s you. Still in Masr? Cute.'],
   ],
   yasmine: [
@@ -448,7 +451,9 @@ function talkLine(k) {
 const hasTalk = k => (TALK[k] || []).some(t => t[0]());
 // Story state that changes the world, rebuilt from flags (so it also works after loading a save)
 function storyTick() {
-  const f = G.flags, y = G.npcs.yasmine, c = WD.pos.corn;
+  const f = G.flags, y = G.npcs.yasmine, c = WD.pos.corn, n = G.npcs.nour;
+  // Nour goes home once you're out of sight (after padel, or after Daddy's driver came for her)
+  if (n && n.home && !RIDE && !n.hidden && Math.hypot(n.pos.x - n.home.x, n.pos.z - n.home.z) > 1 && Math.hypot(P.pos.x - n.pos.x, P.pos.z - n.pos.z) > 120 && Math.hypot(P.pos.x - n.home.x, P.pos.z - n.home.z) > 120) { n.state = 'static'; n.onArrive = null; n.pos.set(n.home.x, groundY(n.home.x, n.home.z), n.home.z); n.yaw = n.home.yaw; n.update(0); }
   if (!y) return;
   // Yasmine keeps her promise and turns up at Sayed's corn cart, once you're not watching
   if (f.invited && G.done.includes('m4') && !f.yasAgami && Math.hypot(P.pos.x - y.pos.x, P.pos.z - y.pos.z) > 120 && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) > 120) f.yasAgami = true;
@@ -472,7 +477,7 @@ function completeMission() {
   if (!m.job) { G.done.push(id); toast(tr(STR.passed) + ': ' + tr(m.title), 3, 'good'); }
   m.end && m.end(); save();
 }
-function failMission(why) { const { m } = MS.cur; MS.cur = null; MS.timer = 0; toast(tr(STR.failed) + (why ? ' — ' + tr(why) : ''), 3, 'bad'); AU.blip(false); }
+function failMission(why) { const { m } = MS.cur; MS.cur = null; MS.timer = 0; if (m.fail) m.fail(); toast(tr(STR.failed) + (why ? ' — ' + tr(why) : ''), 3, 'bad'); AU.blip(false); }
 function stepTarget(s) { const a = typeof s.at === 'function' ? s.at() : (typeof s.at === 'string' ? WD.pos[s.at] : s.at); return a; }
 function missionUpdate(dt) {
   if (!MS.cur || DLG.open || MS.busy) return;
@@ -503,6 +508,105 @@ function jobDelivery() {
     { txt: { ar: 'وصّل الطلب للفيلا [E]', en: 'Deliver to the villa [E]' }, at: v.door, r: 4.5, act: 'e', done(n) { say(P, line(mpick(EGYPT_CHAT)), 3); earn(45 + RI(0, 2) * 5); n(); } }] });
 }
 
+// Madame Nour's padel run, once a day for her driver. She only gets into a car she'd be seen in, and she tips in dollars.
+const NOUR_LOOK = { hair: '#6b4423', long: true, glasses: true, shirt: '#ffd1dc', pants: '#ffffff', bag: '#c8a27a', skin: '#c58a5c' };
+const NOUR = {
+  no: {
+    toktok: ['Toktok?! La2 tab3an. Geeb 3arabeya bgad.', 'A toktok?! Absolutely not. Bring a real car.'],
+    microbus: ['Microbus? Ana rayha padel, mesh el maw2af.', 'A microbus? I\'m going to padel, not the bus stand.'],
+    sedan: ['Di 128? Di mafihash AC aslan. No.', 'Is that a 128? It doesn\'t even have AC. No.'],
+    scooter: ['3ala scooter? Bel outfit da? No way.', 'On a scooter? In this outfit? No way.'],
+    cart: ['3arabeyet karo?! OMG, hanzelha story… bas la2.', 'A donkey cart?! OMG, I\'m posting this. But no.'],
+  },
+  in: {
+    suv: ['AC 3ala el max, please. Yalla 3al padel.', 'AC on max, please. Padel Club, yalla.'],
+    golf: ['Golf cart? So cute. Yalla 3al padel.', 'A golf cart? So cute. Padel Club, yalla.'],
+    taxi: ['Taxi abyad w eswed? Mashy… bas mat2olsh le 7ad.', 'A black-and-white taxi? Fine. Just don\'t tell anyone.'],
+  },
+  coming: ['Finally! Gaya.', 'Finally! Coming.'],
+  wait: ['Hello?! Enta rayeh fein?', 'Hello?! Where are you going?'],
+  bump: [['OMG! Bel ra7a!', 'OMG! Careful!'], ['Ya3ni, my nails!', 'My nails!'], ['Enta betsoo2 keda fe Masr?', 'Is this how you drive in Masr?']],
+  hit: ['Enta 3amalt eh?! Sou2… just sou2.', 'Did you just… OMG. Drive. Just drive.'],
+  ew: ['Ew, mahraganat? Ghayar el station, please.', 'Ew, mahraganat? Change the station, please.'],
+  better: ['Akheeran. This is so Sahel.', 'Finally. This is so Sahel.'],
+  fast: ['Bel ra7a! Ana lessa 3amla sha3ri.', 'Slow down! I just did my hair.'],
+  masr: ['Wait, e7na fein? Da Masr?! E2fel el abwab!', 'Wait, where are we? Is this Masr?! Lock the doors!'],
+  out: ['Enta rayeh fein?! W el AC?!', 'Where are you going?! What about the AC?!'],
+  late: ['E7na late awi. El coach hayez3al.', 'We\'re so late. Coach is going to be mad.'],
+  thanks: [['No tip. Ana literally kont hamoot.', 'No tip. I literally almost died.'], ['Thanks. El sewa2a kanet… okay.', 'Thanks. The driving was… okay.'], ['Merci! Khaly el ba2y. Dollar ya3ni, bokra yeb2a b aktar.', 'Merci! Keep the change. It\'s dollars, so it\'ll be worth more tomorrow.']],
+  fail: ['Khalas! Hakallem sawa2 Papi.', 'That\'s it. I\'m calling Daddy\'s driver.'],
+};
+let RIDE = null;
+const nourReady = () => { const f = G.flags, n = G.npcs.nour; return !!(f.staff && f.padelDay !== G.day && n && !n.hidden && n.state === 'static' && !RIDE && !MS.cur && Math.hypot(n.pos.x - WD.pos.padel.x, n.pos.z - WD.pos.padel.z) > 30); };
+// the rear door on her side of the car (a golf cart has one passenger seat, beside you)
+function nourDoor(v, s) { const k = s * (v.d.w / 2 + 0.6), b = v.type === 'golf' ? 0 : 0.85; return { x: v.pos.x + Math.cos(v.yaw) * k - Math.sin(v.yaw) * b, z: v.pos.z - Math.sin(v.yaw) * k - Math.cos(v.yaw) * b }; }
+function nourPickup() {
+  const v = P.vehicle, n = G.npcs.nour;
+  if (NOUR.no[v.type]) { say(n, line(NOUR.no[v.type]), 3.5); return; }
+  const lx = (n.pos.x - v.pos.x) * Math.cos(v.yaw) - (n.pos.z - v.pos.z) * Math.sin(v.yaw);
+  RIDE = { v, s: v.type === 'golf' || lx > 0 ? 1 : -1, day: G.day, phase: 'board', t: 0, bumps: 0, hits: 0, mah: 0, bumpT: 0, st: AU.station, stT: 0, said: {} };
+  say(n, line(NOUR.coming), 2.5);
+  n.state = 'goto'; n.tgt = nourDoor(v, RIDE.s); n.onArrive = nourBoard;
+}
+function nourBoard() {
+  const R = RIDE, n = G.npcs.nour; if (!R) return;
+  if (MS.cur) { RIDE = null; return; } // something else started while she walked over
+  const v = R.v, r = v.rider, p = makePerson(NOUR_LOOK);
+  n.hidden = true; n.g.visible = false;
+  seat(p); p.g.position.set(v.type === 'golf' ? -r[0] : R.s * Math.abs(r[0]), r[1] - 0.88, v.type === 'golf' ? r[2] : r[2] - (v.type === 'taxi' ? 0.6 : 0.85)); v.shell.add(p.g); // the back seat, like a proper madame (the old taxi's cabin is short)
+  if (P.vehicle === v) heroize(p.g, true);
+  R.p = p; R.phase = 'ride'; R.st = AU.station;
+  say(v, line(NOUR.in[v.type]), 3.5);
+  startMission('job', { title: { ar: 'مشوار البادل', en: 'Padel run' }, job: true, timer: [0, 90], fail: nourFail, steps: [
+    { txt: { ar: 'وصّل مدام نور لنادي البادل', en: 'Drive Madame Nour to the Padel Club' }, at: () => RIDE && P.vehicle !== RIDE.v ? RIDE.v.pos : WD.pos.padel, r: 9, act: 'stop',
+      need: () => RIDE && P.vehicle !== RIDE.v ? { ar: 'ارجع للعربية، مدام نور مستنياك [F]', en: 'Get back in the car, Madame Nour is waiting [F]' } : null,
+      done(next) { nourDrop(); next(); } }] });
+}
+// she gets out on her side of the car
+function nourOut() {
+  const R = RIDE, n = G.npcs.nour; if (!R) return;
+  if (R.p) { if (R.p.g.parent) R.p.g.parent.remove(R.p.g); R.p.mesh.geometry.dispose(); }
+  for (const b of BUB) if (b.o === R.v) b.t = 0; // her last line from inside the car goes with her
+  const d = nourDoor(R.v, R.s); n.pos.set(d.x, groundY(d.x, d.z), d.z); n.yaw = R.v.yaw; n.hidden = false; n.state = 'static'; n.update(0);
+  RIDE = null;
+}
+function nourDrop() {
+  const R = RIDE, f = G.flags, n = G.npcs.nour, pd = WD.pos.padel;
+  const tip = clamp(5 - R.bumps - 2 * R.hits - (R.v.type === 'taxi' ? 2 : 0) - (R.mah > 3 ? 1 : 0), 0, 5);
+  f.padelDay = R.day; f.padelMiss = false; f.padelRides = (f.padelRides || 0) + 1;
+  nourOut(); say(n, line(NOUR.thanks[tip >= 4 ? 2 : tip ? 1 : 0]), 4.5);
+  if (tip) { const e = Math.round(tip * G.usd); earn(e); toast(L.lang === 'ar' ? `بقشيش: ${num(tip)} دولار = ${egp(e)} بسعر النهارده` : `Tip: $${tip} = ${egp(e)} at today's rate`, 4, 'good'); }
+  else toast(L.lang === 'ar' ? 'مفيش بقشيش.' : 'No tip.', 2.5, 'bad');
+  shift(3);
+  n.state = 'goto'; n.tgt = { x: pd.x + MR(-3, 3), z: pd.z - 1.5 }; n.onArrive = q => { q.yaw = 0; };
+}
+function nourFail() {
+  if (!RIDE) return;
+  G.flags.padelDay = RIDE.day; G.flags.padelMiss = true;
+  nourOut(); say(G.npcs.nour, line(NOUR.fail), 4);
+}
+function nourBump() { const R = RIDE; if (!R || R.phase !== 'ride' || R.bumpT > 0) return; R.bumps++; R.bumpT = 1.5; say(R.v, line(mpick(NOUR.bump)), 2.5); }
+function nourHit() { const R = RIDE; if (!R || R.phase !== 'ride') return; R.hits++; say(R.v, line(NOUR.hit), 3); }
+function rideTick(dt) {
+  const R = RIDE, v = R.v, n = G.npcs.nour;
+  if (R.phase === 'board') { // she walks to the car; drive off and she gives up
+    if (Math.hypot(v.pos.x - n.pos.x, v.pos.z - n.pos.z) > 25) { RIDE = null; say(n, line(NOUR.wait), 3); n.tgt = { x: n.home.x, z: n.home.z }; n.onArrive = q => { q.yaw = q.home.yaw; }; }
+    else n.tgt = nourDoor(v, R.s);
+    return;
+  }
+  R.t += dt; R.bumpT -= dt;
+  if (AU.station === 1 && P.vehicle === v) R.mah += dt;
+  if (AU.station !== R.st) { R.st = AU.station; R.stT = 0; } else R.stT += dt;
+  if (R.t < 3.5) return; // let her finish her first line
+  const once = (k, c) => { if (c && !R.said[k]) { R.said[k] = true; say(v, line(NOUR[k]), 3.5); } };
+  if (P.vehicle !== v) return once('out', true);
+  once('ew', R.st === 1 && R.stT > 0.8);
+  once('better', R.st === 2 && R.said.ew && R.stT > 0.8);
+  once('fast', Math.abs(v.speed) > 24);
+  once('masr', zoneAt(v.pos.x, v.pos.z) === 'masr');
+  once('late', MS.timer > 0 && MS.timer < 20);
+}
+
 // ---------- interaction ----------
 function candidates() {
   const out = [], near = (p, r) => p && Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < r;
@@ -516,7 +620,8 @@ function candidates() {
     const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← الساحل الطيب' : 'Sahel bus → Good Sahel') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
   }
   if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
-  if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
+  if (P.vehicle && Math.abs(P.vehicle.speed) < 2 && nourReady() && near(G.npcs.nour.pos, 12.5)) out.push({ label: L.lang === 'ar' ? 'وصّل نور للبادل (بقشيش بالدولار)' : 'Drive Nour to padel (tip in $)', fn: nourPickup });
+  if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && !n.hidden && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
   return out;
 }
 function interact() { const c = candidates()[0]; if (c) c.fn(); }
@@ -687,7 +792,7 @@ function pedHits(v) {
     for (const [cx, cz] of v.circles()) {
       const dx = p.pos.x - cx, dz = p.pos.z - cz, d = Math.hypot(dx, dz), r = v.d.w / 2 + 0.45;
       if (d < r) {
-        if (sp > 3.5) { const k = sp * 0.55; if (p.knock(fwdX(v.yaw) * k + dx / d * 3, fwdZ(v.yaw) * k + dz / d * 3)) { G.stats.hits++; AU.crash(0.4); G.shake = Math.max(G.shake, 0.25); if (v === P.vehicle) addHeat(0.7); p.onUp = q => say(q, line(mpick(q.zone === 'egypt' ? ANGRY_EGYPT : ANGRY_MASR)), 3); } }
+        if (sp > 3.5) { const k = sp * 0.55; if (p.knock(fwdX(v.yaw) * k + dx / d * 3, fwdZ(v.yaw) * k + dz / d * 3)) { G.stats.hits++; AU.crash(0.4); G.shake = Math.max(G.shake, 0.25); if (v === P.vehicle) { addHeat(0.7); if (RIDE && RIDE.v === v) nourHit(); } p.onUp = q => say(q, line(mpick(q.zone === 'egypt' ? ANGRY_EGYPT : ANGRY_MASR)), 3); } }
         else { p.pos.x += dx / (d || 1) * (r - d); p.pos.z += dz / (d || 1) * (r - d); }
         break;
       }
@@ -730,7 +835,7 @@ function playerUpdate(dt) {
     const v = P.vehicle, hand = K.Space;
     const imp = Math.max(drive(v, frozen ? 0 : ax.y, frozen ? 0 : -ax.x, hand || frozen, dt), vehHits(v, dt));
     pedHits(v);
-    if (imp > 6) { AU.crash(Math.min(1, imp / 20)); G.shake = Math.max(G.shake, Math.min(0.6, imp / 30)); if (imp > 14) { addHeat(0.35); G.health -= imp * 0.3; G.hurtT = G.time; } dust(v.pos, 6); }
+    if (imp > 6) { AU.crash(Math.min(1, imp / 20)); G.shake = Math.max(G.shake, Math.min(0.6, imp / 30)); if (imp > 14) { addHeat(0.35); G.health -= imp * 0.3; G.hurtT = G.time; } dust(v.pos, 6); if (RIDE && RIDE.v === v) nourBump(); }
     v.sync(dt); P.pos.copy(v.pos);
     if (Math.abs(v.speed) > 8 && zoneAt(v.pos.x, v.pos.z) !== 'egypt' && Math.random() < dt * 6) dust({ x: v.pos.x - fwdX(v.yaw) * v.d.len / 2, y: v.pos.y, z: v.pos.z - fwdZ(v.yaw) * v.d.len / 2 }, 1);
     AU.engine(true, v.speed, v.d.max, v.type);
@@ -828,7 +933,7 @@ function worldUpdate(dt) {
   for (const p of G.peds) { if (p.parked) continue; const near = Math.abs(p.pos.x - P.pos.x) < 110 && Math.abs(p.pos.z - P.pos.z) < 110; p.g.visible = near; if (near) p.update(dt); }
   if (tick % 20 === 0) for (const p of G.peds) if (p.parked || (p.state === 'walk' && Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) > 175)) relocatePed(p, false);
   if (G.peds.length > 52) { const i = G.peds.findIndex(p => Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) > 120); if (i >= 0) { scene.remove(G.peds[i].g); G.peds.splice(i, 1); } }
-  for (const k in G.npcs) { const n = G.npcs[k], near = Math.abs(n.pos.x - P.pos.x) < 120 && Math.abs(n.pos.z - P.pos.z) < 120; n.g.visible = near; if (near) n.update(dt); }
+  for (const k in G.npcs) { const n = G.npcs[k], near = !n.hidden && Math.abs(n.pos.x - P.pos.x) < 120 && Math.abs(n.pos.z - P.pos.z) < 120; n.g.visible = near; if (near) n.update(dt); }
   // chatter
   chatT -= dt;
   if (chatT < 0) {
@@ -1001,7 +1106,7 @@ function markerList() {
   const out = [];
   if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s) { const t = stepTarget(s); out.push({ x: t.x, z: t.z, c: '#ffd400', big: true }); } }
   else for (const id in MIS) { const m = MIS[id]; if (m.giver && missionAvailable(id)) { const p = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; out.push({ x: p.x, z: p.z, c: '#00e0c6', big: true, id }); } }
-  if (!MS.cur) { if (G.done.includes('m2')) out.push({ x: G.npcs.hamada.pos.x, z: G.npcs.hamada.pos.z, c: '#7fd3ff' }); if (G.done.includes('m3')) out.push({ x: WD.pos.koshary.x, z: WD.pos.koshary.z, c: '#7fd3ff' }); }
+  if (!MS.cur) { if (G.done.includes('m2')) out.push({ x: G.npcs.hamada.pos.x, z: G.npcs.hamada.pos.z, c: '#7fd3ff' }); if (G.done.includes('m3')) out.push({ x: WD.pos.koshary.x, z: WD.pos.koshary.z, c: '#7fd3ff' }); if (nourReady()) out.push({ x: G.npcs.nour.pos.x, z: G.npcs.nour.pos.z, c: '#7fd3ff' }); }
   if (G.police) out.push({ x: G.police.pos.x, z: G.police.pos.z, c: '#ff3b3b' });
   return out;
 }
@@ -1074,6 +1179,7 @@ function showEnding() {
   if (f.generous) extra.push(['حمادة لسه بيقول للموقف كله إنك «ابن أصول».', 'Hamada still tells the whole stand you\'re "from good stock".']);
   else if (f.tookCut) extra.push(['حمادة لسه بياخد ١٢٠ من كل ٢١٠. البنزين غلي تاني.', 'Hamada still takes 120 of every 210. Fuel went up again.']);
   if (f.staff) extra.push(['بقيت سواق نور. هي لسه مش عارفة مصر فين، بس بتقول عليك «so sweet».', 'You drive for Nour now. She still can\'t find Masr on a map, but says you\'re "so sweet".']);
+  if (f.padelRides) { const r = f.padelRides; extra.push([`وصّلت نور البادل ${r === 1 ? 'مرة واحدة' : r === 2 ? 'مرتين' : r <= 10 ? num(r) + ' مرات' : num(r) + ' مرة'}. بتدّي البقشيش بالدولار: الفلوس الوحيدة في اللعبة دي اللي بتزيد.`, `You drove Nour to padel ${r === 1 ? 'once' : r + ' times'}. She tips in dollars: the only pay in this game that goes up.`]); }
   if (f.declined) extra.push(['رفضت شغل السواق. عم صلاح قال: «الكرامة مابتتشربش، بس بتخليك تنام».', 'You turned down the driver job. Uncle Salah said: "You can\'t drink dignity, but it lets you sleep."']);
   if (f.repaid) extra.push([`الحاج رضا رجّع الخمسين فعلًا… بعد ما الأسعار زادت ${num(f.repaidLost)}٪. كلمته ماتغيرتش، الجنيه هو اللي اتغير.`, `Hajj Reda did pay back the 50, after prices rose ${f.repaidLost}%. His word held. The pound didn't.`]);
   else if (f.covered) extra.push(['الحاج رضا لسه عليه خمسين ليك. هيدفعهم «أول الشهر».', 'Hajj Reda still owes you 50. He\'ll pay "on the 1st".']);
@@ -1120,7 +1226,7 @@ function loop() {
   updateBoats(dt, performance.now() / 1000);
   if (!G.started) { attract(dt); renderer.render(scene, cam); return; }
   if (!G.paused && !G.map) {
-    playerUpdate(dt); worldUpdate(dt); missionUpdate(dt); cameraUpdate(dt); bubbles(dt);
+    playerUpdate(dt); worldUpdate(dt); missionUpdate(dt); if (RIDE) rideTick(dt); cameraUpdate(dt); bubbles(dt);
     // markers
     MK.target.g.visible = false; MK.givers.forEach(m => m.g.visible = false); MK.shops.forEach(m => m.g.visible = false);
     if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s && !MS.busy) { const t = stepTarget(s); placeMk(MK.target, t.x, t.z, s.r > 6 ? 2.5 : 1); } }
