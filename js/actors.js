@@ -298,6 +298,8 @@ function idlePose(Q, k, t, p) {
       sr(Q, BN.uaR, -0.5, 0, -0.16); sr(Q, BN.faR, -1.45 + Math.sin(t * 9) * 0.14, 0, 0.2);
       sr(Q, BN.uaL, -0.25 + Math.sin(t * 1.7 + o) * 0.25, 0, 0.22 + Math.sin(t * 1.1) * 0.1); sr(Q, BN.faL, -0.9 - Math.sin(t * 2.3) * 0.3, 0, -0.2);
       Q[BN.head * 3] = Math.sin(t * 3.1) * 0.06; Q[BN.head * 3 + 2] = Math.sin(t * 1.3) * 0.06; break; }
+    case 'wave': { // a hello wave: right arm up, forearm swinging from the elbow
+      sr(Q, BN.uaR, -2.55, 0, -0.32); sr(Q, BN.faR, -0.35, 0, Math.sin(t * 11) * 0.55); Q[BN.head * 3 + 2] = -0.08; Q[BN.chest * 3 + 2] = 0.04; break; }
     case 'angry': sr(Q, BN.uaL, -2.4 + Math.sin(t * 8) * 0.25, 0, 0.35); sr(Q, BN.faL, -0.6, 0, 0); sr(Q, BN.uaR, -2.2 + Math.sin(t * 8 + 1.3) * 0.25, 0, -0.35); sr(Q, BN.faR, -0.7, 0, 0);
       Q[BN.spine * 3] = 0.12; Q[BN.head * 3] = -0.18; break;
     case 'sit': sr(Q, BN.thL, -1.48, 0, 0.07); sr(Q, BN.shL, 1.42, 0, 0); sr(Q, BN.thR, -1.48, 0, -0.07); sr(Q, BN.shR, 1.42, 0, 0); Q[BN.ftL * 3] = Q[BN.ftR * 3] = 0.05;
@@ -329,12 +331,13 @@ function animPerson(p, dt, s) {
   p.amp = inst ? (sp > 0.05 ? 1 : 0) : damp(p.amp, sp > 0.05 ? 1 : 0, 7, dt);
   p.run = inst ? (sp > 4.2 ? 1 : 0) : damp(p.run, sp > 4.2 ? 1 : 0, 5, dt);
   if (sp > 0.05) p.ph += sp / clamp(0.42 + sp * 0.27, 0.6, 2.1) * Math.PI * dt;
-  const k = s.pose || p.idle;
-  if (k !== p.gk) { p.gPrev = p.gk; p.gk = k; p.gx = 0; }
+  const k = s.pose || p.idle, Q = p.Q, Q2 = p.Q2;
+  if (!p.Qb) { p.Qb = new Float32Array(Q.length); p.Qs = new Float32Array(Q.length); p.gx = 1; }
+  if (k !== p.gk) { p.Qs.set(p.Qb); p.gk = k; p.gx = p.qbOk ? 0 : 1; } // fade from the pose the body is in now, even mid-fade
   p.gx = inst ? 1 : Math.min(1, p.gx + dt * 4);
-  const Q = p.Q, Q2 = p.Q2;
   idlePose(Q, p.gk, p.t, p);
-  if (p.gx < 1) { idlePose(Q2, p.gPrev, p.t, p); const w = p.gx * p.gx * (3 - 2 * p.gx); for (let i = 0; i < Q.length; i++) Q[i] = Q2[i] + (Q[i] - Q2[i]) * w; }
+  if (p.gx < 1) { const w = p.gx * p.gx * (3 - 2 * p.gx), S = p.Qs; for (let i = 0; i < Q.length; i++) Q[i] = S[i] + (Q[i] - S[i]) * w; }
+  p.Qb.set(Q); p.qbOk = true;
   let bob = 0;
   if (p.amp > 0.01 && k !== 'sit' && k !== 'down') {
     walkPose(Q2, p.ph, p.run, p); const a = p.amp;
@@ -731,7 +734,10 @@ class Ped {
       animPerson(this.p, dt, { pose: 'stand' });
       if (this.t < 0) { this.state = 'walk'; this.g.rotation.x = 0; this.angryT = 1.6; this.pause = 1.6; if (this.mode === 'rect') this.s = this.nearestS(); }
     } else if (this.state === 'static') {
-      animPerson(this.p, dt, { pose: this.talkT > 0 ? 'talk' : this.angryT > 0 ? 'angry' : undefined, look });
+      this.gestT -= dt;
+      animPerson(this.p, dt, { pose: this.gestT > 0 ? this.gest : this.talkT > 0 ? 'talk' : this.angryT > 0 ? 'angry' : undefined, look });
+    } else if (this.state === 'goto' && this.gestT > 0) { // finish the gesture, then set off
+      this.gestT -= dt; animPerson(this.p, dt, { pose: this.gest, look });
     } else if (this.state === 'goto') { // a story character walking straight to a spot, then standing there
       const dx = this.tgt.x - this.pos.x, dz = this.tgt.z - this.pos.z, d = Math.hypot(dx, dz), sp = Math.min(1.7, d / Math.max(dt, 1e-3));
       if (d > 0.01) { this.pos.x += dx / d * sp * dt; this.pos.z += dz / d * sp * dt; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8); }

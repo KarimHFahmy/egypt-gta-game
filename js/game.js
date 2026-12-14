@@ -548,10 +548,10 @@ const nourReady = () => { const f = G.flags, n = G.npcs.nour; return !!(f.staff 
 function nourDoor(v, s) { const k = s * (v.d.w / 2 + 0.6), b = v.type === 'golf' ? 0 : 0.85; return { x: v.pos.x + Math.cos(v.yaw) * k - Math.sin(v.yaw) * b, z: v.pos.z - Math.sin(v.yaw) * k - Math.cos(v.yaw) * b }; }
 function nourPickup() {
   const v = P.vehicle, n = G.npcs.nour;
-  if (NOUR.no[v.type]) { say(n, line(NOUR.no[v.type]), 3.5); return; }
+  if (NOUR.no[v.type]) { say(n, line(NOUR.no[v.type]), 3.5); gesture(n, 'cross', 3); return; }
   const lx = (n.pos.x - v.pos.x) * Math.cos(v.yaw) - (n.pos.z - v.pos.z) * Math.sin(v.yaw);
   RIDE = { v, s: v.type === 'golf' || lx > 0 ? 1 : -1, day: G.day, phase: 'board', t: 0, bumps: 0, hits: 0, mah: 0, bumpT: 0, st: AU.station, stT: 0, said: {} };
-  say(n, line(NOUR.coming), 2.5);
+  say(n, line(NOUR.coming), 2.5); gesture(n, 'wave', 1);
   n.state = 'goto'; n.tgt = nourDoor(v, RIDE.s); n.onArrive = nourBoard;
 }
 function nourBoard() {
@@ -580,7 +580,7 @@ function nourDrop() {
   const R = RIDE, f = G.flags, n = G.npcs.nour, pd = WD.pos.padel;
   const tip = clamp(5 - R.bumps - 2 * R.hits - (R.v.type === 'taxi' ? 2 : 0) - (R.mah > 3 ? 1 : 0), 0, 5);
   f.padelDay = R.day; f.padelMiss = false; f.padelRides = (f.padelRides || 0) + 1;
-  nourOut(); say(n, line(NOUR.thanks[tip >= 4 ? 2 : tip ? 1 : 0]), 4.5);
+  nourOut(); say(n, line(NOUR.thanks[tip >= 4 ? 2 : tip ? 1 : 0]), 4.5); gesture(n, tip ? 'wave' : 'angry', 1.2);
   if (tip) { const e = Math.round(tip * G.usd); earn(e); toast(L.lang === 'ar' ? `بقشيش: ${num(tip)} دولار = ${egp(e)} بسعر النهارده` : `Tip: $${tip} = ${egp(e)} at today's rate`, 4, 'good'); }
   else toast(L.lang === 'ar' ? 'مفيش بقشيش.' : 'No tip.', 2.5, 'bad');
   shift(3);
@@ -589,14 +589,14 @@ function nourDrop() {
 function nourFail() {
   if (!RIDE) return;
   G.flags.padelDay = RIDE.day; G.flags.padelMiss = true;
-  nourOut(); say(G.npcs.nour, line(NOUR.fail), 4);
+  nourOut(); say(G.npcs.nour, line(NOUR.fail), 4); gesture(G.npcs.nour, 'cross', 4);
 }
 function nourBump() { const R = RIDE; if (!R || R.phase !== 'ride' || R.bumpT > 0) return; R.bumps++; R.bumpT = 1.5; say(R.v, line(mpick(NOUR.bump)), 2.5); }
 function nourHit() { const R = RIDE; if (!R || R.phase !== 'ride') return; R.hits++; say(R.v, line(NOUR.hit), 3); }
 function rideTick(dt) {
   const R = RIDE, v = R.v, n = G.npcs.nour;
   if (R.phase === 'board') { // she walks to the car; drive off and she gives up
-    if (Math.hypot(v.pos.x - n.pos.x, v.pos.z - n.pos.z) > 25) { RIDE = null; say(n, line(NOUR.wait), 3); n.tgt = { x: n.home.x, z: n.home.z }; n.onArrive = q => { q.yaw = q.home.yaw; }; }
+    if (Math.hypot(v.pos.x - n.pos.x, v.pos.z - n.pos.z) > 25) { RIDE = null; say(n, line(NOUR.wait), 3); gesture(n, 'angry', 1.5); n.tgt = { x: n.home.x, z: n.home.z }; n.onArrive = q => { q.yaw = q.home.yaw; }; }
     else n.tgt = nourDoor(v, R.s);
     return;
   }
@@ -627,7 +627,7 @@ function candidates() {
   }
   if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
   if (P.vehicle && Math.abs(P.vehicle.speed) < 2 && nourReady() && near(G.npcs.nour.pos, 12.5)) out.push({ label: L.lang === 'ar' ? 'وصّل نور للبادل (بقشيش بالدولار)' : 'Drive Nour to padel (tip in $)', fn: nourPickup });
-  if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && !n.hidden && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
+  if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && !n.hidden && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { if (!n.waved) { n.waved = true; gesture(n, 'wave', 1.4); } const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
   return out;
 }
 function interact() { const c = candidates()[0]; if (c) c.fn(); }
@@ -688,6 +688,8 @@ function honk(v) {
 
 // ---------- speech bubbles & toasts ----------
 const BUB = [];
+// a story character holds a gesture (wave, cross, angry, talk) for a moment, then goes back to talking or standing
+function gesture(n, k, dur = 1.6) { if (n && n.p) { n.gest = k; n.gestT = dur; } }
 function say(obj, text, dur = 3) {
   if (!obj || !text) return;
   for (const b of BUB) if (b.o === obj) { b.el.remove(); b.t = 0; }
