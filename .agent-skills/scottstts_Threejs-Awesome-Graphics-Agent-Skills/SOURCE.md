@@ -1,0 +1,32 @@
+Source: https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills
+Commit: 9384ecd3073733427b21748eb07d10b288142392
+Copied: text files of the skills listed below, as they were at that commit. Images, models and large examples were left out.
+
+- threejs-atmosphere-aerial-perspective
+- threejs-bloom
+- threejs-camera-direction
+- threejs-exposure-color-grading
+- threejs-image-pipeline
+- threejs-lighting-and-gi
+- threejs-parallax-occlusion-mapping
+- threejs-precipitation-surfaces
+- threejs-procedural-animation
+- threejs-procedural-architecture
+- threejs-procedural-fields
+- threejs-procedural-geometry
+- threejs-procedural-materials
+- threejs-procedural-planets
+- threejs-procedural-vegetation
+- threejs-procedural-vfx
+- threejs-raymarched-space-effects
+- threejs-reference-reading
+- threejs-screen-space-ambient-occlusion
+- threejs-shadow-systems
+- threejs-skill-router
+- threejs-spectral-ocean
+- threejs-temporal-stability
+- threejs-temporal-surfaces
+- threejs-terrain-and-landscapes
+- threejs-visual-validation
+- threejs-volumetric-clouds
+- threejs-water-optics
