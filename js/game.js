@@ -156,7 +156,6 @@ function bindInput() {
     if (e.repeat) return; K[e.code] = true; onKey(e.code);
   });
   addEventListener('keyup', e => { K[e.code] = false; });
-  addEventListener('blur', () => { for (const k in K) K[k] = false; });
   const cv = $('c');
   cv.addEventListener('click', () => { if (G.started && !G.paused && !DLG.open && !matchMedia('(pointer:coarse)').matches) { try { const r = cv.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch (e) {} } });
   cv.addEventListener('mousedown', () => mouseDown = true); addEventListener('mouseup', () => mouseDown = false);
@@ -177,7 +176,14 @@ function bindInput() {
     const k = b.dataset.k;
     b.addEventListener('touchstart', e => { e.preventDefault(); K[k] = true; onKey(k); }, { passive: false });
     b.addEventListener('touchend', e => { e.preventDefault(); K[k] = false; }, { passive: false });
+    b.addEventListener('touchcancel', () => { K[k] = false; });
   });
+  // let go of everything when the page loses focus (a call, a notification, switching apps), so the car doesn't drive on by itself
+  const release = () => { for (const k in K) K[k] = false; jid = lid = null; TJ.x = TJ.y = 0; knob.style.transform = ''; mouseDown = false; };
+  addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  // phones can drop the WebGL context under memory pressure: keep the progress and reload instead of showing a frozen frame
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); G.paused = true; toast(L.lang === 'ar' ? 'الرسومات وقفت… بنعيد التحميل' : 'Graphics stopped. Reloading…', 4, 'bad'); });
+  cv.addEventListener('webglcontextrestored', () => location.reload());
   $('btnAr').onclick = () => startGame('ar', false); $('btnEn').onclick = () => startGame('en', false); $('btnCont').onclick = () => startGame(L.lang, true);
   $('pResume').onclick = () => setPause(false); $('pLang').onclick = () => toggleLang();
   $('pSound').onclick = () => { AU.setOn(!AU.on); applyLang(); };
