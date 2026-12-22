@@ -33,9 +33,12 @@ async function init() {
   scene.add(sun); scene.add(sun.target);
   makePlayerLights();
   setupPost(renderer);
+  // people data downloads while the city is built; if it can't be had, the simple bodies take over
+  const people = loadPeople().catch(e => console.warn('people data unavailable', e));
   buildWorld(scene);
   setActorEnv(makeEnvMap(renderer)); initFarTraffic(scene);
   clock = new THREE.Timer(); clock.connect(document);
+  await Promise.race([people, new Promise(r => setTimeout(r, 45000))]);
   spawnAll();
   makeBlobs(scene, 160); makeBeams(scene, 48);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
@@ -52,7 +55,7 @@ async function init() {
 const EZ = {};
 function spawnAll() {
   // player
-  const pm = makePerson({ shirt: '#2f6db5', pants: '#2b3a55', hair: '#1a120c', hairStyle: 'short', skin: '#a86b45', idle: 'stand', height: 1, swag: 1.1 });
+  const pm = makePerson({ shirt: '#2f6db5', pants: '#2b3a55', hair: '#1a120c', hairStyle: 'short', skin: '#a86b45', idle: 'stand', height: 1, swag: 1.1, head: 0, top: 'tee' });
   P = { p: pm, g: pm.g, pos: V3(WD.pos.spawn.x, 0.15, WD.pos.spawn.z), yaw: -Math.PI / 2, vy: 0, y: 0, vehicle: null, ph: 0, down: 0 };
   scene.add(P.g); heroize(P.g, true);
   // parked vehicles the story uses
@@ -78,17 +81,17 @@ function spawnAll() {
   // named characters
   const npc = (k, look, x, z, yaw) => { const n = new Ped(scene, 'masr', look); n.state = 'static'; n.pos.set(x, groundY(x, z), z); n.yaw = yaw; n.update(0); G.npcs[k] = n; return n; };
   const W = WD.pos;
-  npc('salah', { galabeya: true, shirt: '#6b5d4f', cap: '#e9e4d8', mustache: true, hair: '#ddd', skin: '#8d5a3b' }, W.ahwa.x + 2.2, W.ahwa.z + 0.9, Math.PI);
-  npc('hamada', { shirt: '#7a2e2e', pants: '#2d2d2d', mustache: true, hair: '#1a120c' }, W.station.x, W.station.z - 2, Math.PI);
+  npc('salah', { head: 7, galabeya: true, shirt: '#6b5d4f', cap: '#e9e4d8', mustache: true, hair: '#ddd', skin: '#8d5a3b' }, W.ahwa.x + 2.2, W.ahwa.z + 0.9, Math.PI);
+  npc('hamada', { head: 5, shirt: '#7a2e2e', pants: '#2d2d2d', mustache: true, hair: '#1a120c' }, W.station.x, W.station.z - 2, Math.PI);
   npc('fathy', { galabeya: true, shirt: '#e6e2d3', cap: '#ffffff', mustache: true }, W.koshary.x + 1.8, W.koshary.z - 1.5, Math.PI);
-  npc('omhassan', { hijab: '#1a1a1a', galabeya: true, shirt: '#3d2f4a', pants: '#3d2f4a' }, W.omhassan.x, W.omhassan.z, Math.PI);
-  npc('abusamir', { shirt: '#5d6d7e', pants: '#333', mustache: true, hair: '#555' }, W.abusamir.x, W.abusamir.z, 0);
-  npc('soheir', { hijab: '#c79a3b', galabeya: true, shirt: '#7b2d3b', pants: '#7b2d3b', bag: '#222' }, W.soheir.x, W.soheir.z, Math.PI);
-  npc('reda', { galabeya: true, shirt: '#a39272', cap: '#ffffff', mustache: true, hair: '#bbb' }, W.reda.x, W.reda.z, 0);
+  npc('omhassan', { head: 13, hijab: '#1a1a1a', galabeya: true, shirt: '#3d2f4a', pants: '#3d2f4a' }, W.omhassan.x, W.omhassan.z, Math.PI);
+  npc('abusamir', { head: 4, shirt: '#5d6d7e', pants: '#333', mustache: true, hair: '#555' }, W.abusamir.x, W.abusamir.z, 0);
+  npc('soheir', { head: 14, hijab: '#c79a3b', galabeya: true, shirt: '#7b2d3b', pants: '#7b2d3b', bag: '#222' }, W.soheir.x, W.soheir.z, Math.PI);
+  npc('reda', { head: 8, galabeya: true, shirt: '#a39272', cap: '#ffffff', mustache: true, hair: '#bbb' }, W.reda.x, W.reda.z, 0);
   npc('sayed', { galabeya: true, shirt: '#5d6d7e', cap: '#e9e4d8', mustache: true }, W.corn.x + 1.8, W.corn.z + 0.5, 0);
   const v17 = WD.villa17.door, nour = npc('nour', NOUR_LOOK, v17.x + 1.2, v17.z, WD.villa17.face > 0 ? 0 : Math.PI); nour.home = { x: nour.pos.x, z: nour.pos.z, yaw: nour.yaw };
-  npc('yasmine', { hair: '#b08850', long: true, glasses: true, shirt: '#ffffff', pants: '#e8e3d3', skin: '#d6a27a' }, W.club.x, W.club.z - 1.5, 0);
-  const guard = { shirt: '#1f1f1f', pants: '#1f1f1f', hair: '#111', glasses: true };
+  npc('yasmine', { head: 11, hair: '#b08850', long: true, glasses: true, shirt: '#ffffff', pants: '#e8e3d3', skin: '#d6a27a' }, W.club.x, W.club.z - 1.5, 0);
+  const guard = { suit: true, hairStyle: 'gel', shirt: '#1f1f1f', pants: '#1f1f1f', hair: '#111', glasses: true };
   npc('guard_main', guard, 103.5, -10.5, -Math.PI / 2); npc('guard_service', guard, 103.5, 140, -Math.PI / 2); npc('guard_sahel', guard, NC.GATE - 9, NC.WALLZ - 3.5, 0);
   // markers
   makeMarkers();
@@ -96,7 +99,8 @@ function spawnAll() {
 function aiCar(type, zone, first) {
   const v = new Vehicle(scene, type, 0, 0, 0); v.ai = { zone }; G.vehicles.push(v);
   const look = zone === 'egypt' ? egyptLook() : type === 'cart' ? { galabeya: true, shirt: '#8a7a65', mustache: true, hair: '#222', hairStyle: 'bald', belly: true } : type === 'police' ? { shirt: '#f2f2f2', pants: '#f2f2f2', hair: '#111', mustache: true, cap: '#f2f2f2', capKind: 'baseball' } : masrLook();
-  look.phone = false; v.addDriver(look); v.driverLook = look;
+  if (type === 'scooter') { let k = 0; while ((look.dress || look.galabeya) && k++ < 20) Object.assign(look, { dress: false, galabeya: false, hijab: null, bag: null }, masrLook()); if (look.dress || look.galabeya) look.dress = look.galabeya = false; }
+  look.phone = false; look.bag = null; v.addDriver(look); v.driverLook = look;
   placeAI(v, first); return v;
 }
 function placeAI(v, any) {
@@ -521,7 +525,7 @@ function jobDelivery() {
 }
 
 // Madame Nour's padel run, once a day for her driver. She only gets into a car she'd be seen in, and she tips in dollars.
-const NOUR_LOOK = { hair: '#6b4423', long: true, glasses: true, shirt: '#ffd1dc', pants: '#ffffff', bag: '#c8a27a', skin: '#c58a5c' };
+const NOUR_LOOK = { head: 9, top: 'shirt', hair: '#6b4423', long: true, glasses: true, shirt: '#ffd1dc', pants: '#ffffff', bag: '#c8a27a', skin: '#c58a5c' };
 const NOUR = {
   no: {
     toktok: ['Toktok?! La2 tab3an. Geeb 3arabeya bgad.', 'A toktok?! Absolutely not. Bring a real car.'],
@@ -565,7 +569,7 @@ function nourBoard() {
   if (MS.cur) { RIDE = null; return; } // something else started while she walked over
   const v = R.v, r = v.rider, p = makePerson(NOUR_LOOK);
   n.hidden = true; n.g.visible = false;
-  seat(p); p.g.position.set(v.type === 'golf' ? -r[0] : R.s * Math.abs(r[0]), r[1] - 0.88, v.type === 'golf' ? r[2] : r[2] - (v.type === 'taxi' ? 0.6 : 0.85)); v.shell.add(p.g); // the back seat, like a proper madame (the old taxi's cabin is short)
+  seat(p); p.g.position.set(v.type === 'golf' ? -r[0] : R.s * Math.abs(r[0]), r[1] + 0.05 - (p.hy || 0.93) * p.g.scale.x, v.type === 'golf' ? r[2] : r[2] - (v.type === 'taxi' ? 0.6 : 0.85)); v.shell.add(p.g); // the back seat, like a proper madame (the old taxi's cabin is short)
   if (P.vehicle === v) heroize(p.g, true);
   R.p = p; R.phase = 'ride'; R.st = AU.station;
   say(v, line(NOUR.in[v.type]), 3.5);

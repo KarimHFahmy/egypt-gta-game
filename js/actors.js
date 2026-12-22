@@ -41,16 +41,17 @@ const HERO_M = new Map();
 function heroMat(m) {
   if (m === lightM || m === tailM || !m.isMeshStandardMaterial) return m;
   let h = HERO_M.get(m); if (h) return h;
-  h = m.clone(); h.userData.base = m;
+  h = m.clone(); h.userData.base = m; const own = m.userData.patch;
   h.onBeforeCompile = sh => {
+    if (own) own(sh);
     Object.assign(sh.uniforms, HERO_U);
     sh.fragmentShader = 'uniform vec3 uHeroFill;\nuniform vec3 uHeroRim;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 hv = normalize(vViewPosition);
         float hf = 0.4 + 0.6 * max(dot(normal, normalize(vec3(0.35, 0.7, 0.6))), 0.0);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uHeroFill * hf;
-        reflectedLight.directSpecular += uHeroRim * pow(1.0 - clamp(dot(normal, hv), 0.0, 1.0), 2.6); }`);
+        reflectedLight.directSpecular += uHeroRim * ${own ? '0.35' : '1.0'} * pow(1.0 - clamp(dot(normal, hv), 0.0, 1.0), 2.6); }`);
   };
-  h.customProgramCacheKey = () => 'hero';
+  h.customProgramCacheKey = () => 'hero' + (own ? m.customProgramCacheKey() : '');
   HERO_M.set(m, h); return h;
 }
 function heroize(root, on) {
@@ -183,6 +184,7 @@ const HIJAB_TOP = () => cg('hjt', () => new THREE.SphereGeometry(1, 14, 5, 0, Ma
 const HIJAB_SIDE = () => cg('hjs', () => new THREE.SphereGeometry(1, 14, 7, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, Math.PI * 0.32, Math.PI * 0.68));
 
 function makePerson(o = {}) {
+  if (PPL.ok) return makeHuman(o); // realistic people once their data has loaded; the simple body below is the fallback
   const R = new RigGeo(), skin = o.skin || mpick(SKIN), hair = o.hair || '#1a120c', shirt = o.shirt || '#8a8a8a', pants = o.pants || '#33363d', shoes = o.shoes || '#262422';
   const fem = !!(o.hijab || o.long || o.dress), bulk = o.belly ? 1.16 : fem ? 0.93 : 1, sh = fem ? 0.9 : 1, sleeve = o.sleeve || shirt;
   const longSleeve = o.galabeya || o.hijab || o.dress || o.longSleeve, robe = o.galabeya || o.dress, skinD = shade(skin, 0.86);
@@ -354,7 +356,8 @@ function animPerson(p, dt, s) {
   Q[BN.head * 3 + 1] += p.look * 0.55; Q[BN.neck * 3 + 1] += p.look * 0.3; Q[BN.chest * 3 + 1] += p.look * 0.15;
   const b = p.b;
   for (let i = 1; i < NBONE; i++) b[i].rotation.set(Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2]);
-  b[BN.hips].position.y = 0.93 + bob - (k === 'sit' ? 0 : 0);
+  b[BN.hips].position.y = (p.hy || 0.93) + bob;
+  if (p.face) faceAnim(p, dt, k);
 }
 // relative yaw from a character to a point, clamped to what a neck can do (0 when it is behind them)
 function lookYaw(yaw, fx, fz, tx, tz, maxD = 9) {
@@ -370,7 +373,8 @@ function masrLook() {
     return { hijab: mpick(['#1a1a1a', '#7b2d3b', '#2b4c7e', '#d4a5a5', '#4a6b4a', '#c79a3b', '#6a4c93', '#e9d8c4']), shirt: c, skirt: Math.random() < .5 ? c : mpick(['#2b2b33', '#1f2f4a', '#3a3030']),
       dress: true, bag: Math.random() < .5 ? mpick(['#5a3a2a', '#222', '#6b2b2b']) : null, shoes: '#1d1b1a', belly: Math.random() < .25, phone: Math.random() < .12 }; }
   return { shirt: mpick(['#c0392b', '#2c3e50', '#7f8c8d', '#d35400', '#16a085', '#f1f1f1', '#34495e', '#8e6e53', '#3d5a80']), pants: mpick(['#33415c', '#2d2d2d', '#4b3b2a', '#556b2f', '#1f2a44']),
-    hair: '#1a120c', hairStyle: mpick(['short', 'short', 'gel', 'curly']), mustache: Math.random() < .35, beard: Math.random() < .2, longSleeve: Math.random() < .4, phone: Math.random() < .2 };
+    hair: '#1a120c', hairStyle: mpick(['short', 'short', 'gel', 'curly']), mustache: Math.random() < .35, beard: Math.random() < .2, longSleeve: Math.random() < .5, belly: Math.random() < .22, print: mpick([null, null, 'stripe', 'foot', 'plaid']),
+    shoes: mpick(['#262422', '#3b2b1f', '#e8e6e0']), phone: Math.random() < .2 };
 }
 function egyptLook() {
   const r = Math.random(), pastel = ['#f5f5f5', '#ffd1dc', '#b5e3d8', '#f2e8cf', '#cfe0f5', '#e8e0f5', '#ffffff', '#1c1c1c'];
@@ -378,7 +382,7 @@ function egyptLook() {
     bag: '#c8a27a', skin: mpick(SKIN.slice(2)), shoes: '#efe9e0', phone: Math.random() < .5 };
   if (r < 0.55) return { hair: mpick(['#3b2414', '#6b4423', '#b08850']), long: true, shirt: mpick(pastel), pants: mpick(['#e8e3d3', '#ffffff', '#2a2a2a']), glasses: Math.random() < .8,
     bag: mpick(['#c8a27a', '#1a1a1a', '#f0e0d0']), skin: mpick(SKIN.slice(2)), shoes: '#f4f4f4', phone: Math.random() < .6 };
-  return { hair: mpick(['#1a120c', '#3b2414']), hairStyle: mpick(['gel', 'short', 'curly']), beard: Math.random() < .35, shirt: mpick(pastel), pants: mpick(['#e8e3d3', '#d8cdb8', '#26324a']),
+  return { hair: mpick(['#1a120c', '#3b2414']), hairStyle: mpick(['gel', 'short', 'curly']), beard: Math.random() < .35, shirt: mpick(pastel), pants: mpick(['#e8e3d3', '#d8cdb8', '#26324a']), longSleeve: Math.random() < .35, top: undefined,
     shorts: Math.random() < .35, glasses: Math.random() < .6, cap: Math.random() < .3 ? '#ffffff' : null, capKind: 'baseball', shoes: '#f4f4f4', skin: mpick(SKIN.slice(1)), phone: Math.random() < .5, swag: MR(1.1, 1.35) };
 }
 
@@ -624,7 +628,7 @@ class Vehicle {
     }
   }
   circles() { const fx = fwdX(this.yaw), fz = fwdZ(this.yaw), o = Math.max(0, this.d.len / 2 - this.d.w / 2); return [[this.pos.x + fx * o, this.pos.z + fz * o], [this.pos.x - fx * o, this.pos.z - fz * o]]; }
-  seatPerson(p) { seat(p); p.g.position.set(this.rider[0], this.rider[1] - 0.88, this.rider[2]); p.g.rotation.set(0, 0, 0); this.shell.add(p.g); }
+  seatPerson(p) { seat(p); p.g.position.set(this.rider[0], this.rider[1] - 0.88 + 0.93 - (p.hy || 0.93) * (p.hy ? p.g.scale.x : 1), this.rider[2]); p.g.rotation.set(0, 0, 0); this.shell.add(p.g); }
   addDriver(look) { if (!this.rider) return; const p = makePerson(look); this.seatPerson(p); this.driverMesh = p; }
   dropDriver() { if (this.driverMesh) { this.shell.remove(this.driverMesh.g); this.driverMesh.mesh.geometry.dispose(); this.driverMesh = null; } }
 }
