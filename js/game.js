@@ -139,15 +139,21 @@ function makeMarkers() {
   const coneG = new THREE.ConeGeometry(0.45, 0.9, 4).rotateX(Math.PI);
   const mk = (color, beam) => {
     const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
-    g.add(new THREE.Mesh(ringG, m)); const c = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color })); c.position.y = 2.8; g.add(c);
-    if (beam) { const b = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, fog: false, side: THREE.DoubleSide })); g.add(b); }
-    g.visible = false; scene.add(g); return { g, c };
+    const cm = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }), mats = [[m, 0.85], [cm, 1]];
+    g.add(new THREE.Mesh(ringG, m)); const c = new THREE.Mesh(coneG, cm); c.position.y = 2.8; g.add(c);
+    if (beam) { const b = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, fog: false, side: THREE.DoubleSide })); g.add(b); mats.push([b.material, 0.22]); }
+    g.visible = false; scene.add(g); return { g, c, mats, col: new THREE.Color(color) };
   };
   MK.target = mk('#ffd400', true);
   MK.givers = Array.from({ length: 6 }, () => mk('#00e0c6', true));
   MK.shops = Array.from({ length: 12 }, () => mk('#ffffff', false));
 }
-function placeMk(m, x, z, s = 1) { m.g.visible = true; m.g.position.set(x, groundY(x, z) + 0.05, z); m.g.scale.setScalar(s); m.c.position.y = 2.8 + Math.sin(G.time * 3) * 0.25; m.c.rotation.y = G.time * 2; }
+// Markers dim at night (they are unlit, so bloom would blow them out) and fade as you walk into them, so they never hide you.
+function placeMk(m, x, z, s = 1) {
+  m.g.visible = true; m.g.position.set(x, groundY(x, z) + 0.05, z); m.g.scale.setScalar(s); m.c.position.y = 2.8 + Math.sin(G.time * 3) * 0.25; m.c.rotation.y = G.time * 2;
+  const near = clamp((Math.hypot(x - P.pos.x, z - P.pos.z) - 1.2) / 4, 0, 1);
+  m.mats.forEach(([mt, o], i) => { mt.color.copy(m.col).multiplyScalar(lerp(1, i === 2 ? 0.8 : 0.5, NIGHT.dark)); mt.opacity = o * lerp(i === 0 ? 0.45 : 0, 1, near); });
+}
 
 // ---------- input ----------
 function bindInput() {
@@ -1011,7 +1017,7 @@ function lighting() {
   scene.fog.color.copy(hz); scene.fog.near = lerp(45, 130, ex); scene.fog.far = lerp(420, 760, ex) * (0.62 + 0.38 * day);
   // sun path: rises in the east (+x), sets over the pyramids side
   const az = (t - 0.25) * Math.PI * 2; _sd.set(Math.cos(az) * 0.75, el, 0.35 + Math.sin(az) * 0.2).normalize();
-  const U = RD.sky.material.uniforms; U.top.value.copy(top); U.hz.value.copy(hz); U.ground.value.copy(hz).multiplyScalar(0.8); U.sunDir.value.copy(_sd); U.night.value = night; U.haze.value = 1 - ex * 0.55;
+  const U = RD.sky.material.uniforms; U.top.value.copy(top); U.hz.value.copy(hz); U.ground.value.copy(hz).multiplyScalar(0.8); U.sunDir.value.copy(_sd); U.night.value = clamp((night - 0.62) / 0.3, 0, 1); U.haze.value = 1 - ex * 0.55;
   U.sunCol.value.copy(SKY.sunDay).lerp(SKY.sunSet, dusk);
   RD.sky.position.copy(cam.position);
   // the directional light is the sun by day and a cool moon by night
@@ -1031,7 +1037,9 @@ function lighting() {
   for (const m of WD.signs) m.emissiveIntensity = dark * 0.55;
   if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark));
   if (RD.pools) RD.pools.material.opacity = dark * 0.42;
-  NIGHT.dark = dark;
+  NIGHT.dark = dark; FLORA.uT.value = G.time;
+  // street glow, and the asphalt's sheen: horizon colour at grazing angles plus a streak under a low sun
+  NIGHT_U.uGlow.value = dark * 0.62; NIGHT_U.uSheen.value.copy(hz).multiplyScalar(0.1 + 0.32 * dusk + 0.1 * night); NIGHT_U.uSunD.value.copy(_sd); NIGHT_U.uSunC.value.copy(SKY.sunSet).multiplyScalar(dusk * 1.5 * clamp(el * 20 + 1, 0, 1));
   MAT.neon.color.setScalar(lerp(0.7, 3.2, dark));
   lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2; LOD_U.uHead.value = lightM.emissiveIntensity; LOD_U.uTail.value = tailM.emissiveIntensity;
   // grade: warm dusty Masr, clean saturated Egypt, cool nights

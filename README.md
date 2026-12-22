@@ -55,6 +55,13 @@ also carries `UnrealBloomPass` and `ShaderPass`. To rebuild it, run `tools/build
 Facades, shopfronts, asphalt and street signs are painted onto canvas textures at load time in
 `js/engine.js` and `js/world.js`. The pause menu has a Graphics switch (High/Fast) for slower phones.
 
+`js/flora.js` builds the trees: date palms with arching fronds, a dry skirt and dates, and dense street trees with
+whitewashed trunks, some of them poincianas in flower. Leaves are alpha-tested cards that sway in the wind.
+
+At night, surfaces near the ground pick up a street-lamp glow (sodium amber in Masr, white LED in Egypt), asphalt mirrors
+the sky and the setting sun, and bulbs are strung over the streets around the ahwa. Mission markers dim at night and fade
+as you walk into them.
+
 ## People and vehicles
 
 `js/actors.js` builds everyone in code, with no model files.

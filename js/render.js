@@ -152,10 +152,11 @@ function poolTex() { // gaussian falloff so pools melt into the pavement
 }
 function makePools(scene, pts) {
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.3), alphaMap: poolTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', alphaMap: poolTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   m.alphaMap.colorSpace = THREE.NoColorSpace;
   const im = new THREE.InstancedMesh(g, m, pts.length);
-  pts.forEach(([x, z, y, s], i) => { _bm.compose(_bp.set(x, y + 0.06, z), _bq.identity(), _bs.set(s, 1, s)); im.setMatrixAt(i, _bm); });
+  const AX = new THREE.Vector3(0, 0, 1); // pools on a bridge lie along its slope
+  pts.forEach(([x, z, y, s], i) => { const k = Math.abs(x) < 50 && y > 0.3 ? Math.atan((groundY(x + 2, z) - groundY(x - 2, z)) / 4) : 0; _bm.compose(_bp.set(x, y + 0.1, z), _bq.setFromAxisAngle(AX, k), _bs.set(s, 1, s)); im.setMatrixAt(i, _bm); });
   im.instanceMatrix.needsUpdate = true; scene.add(im); RD.pools = im; return im;
 }
 

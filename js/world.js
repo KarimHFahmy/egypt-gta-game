@@ -135,7 +135,28 @@ function makeMaterials() {
     sea: waterMat({ deep: '#1d6d86', amp: 1, scale: 0.6 }), nile: waterMat({ deep: '#2a6f6a', amp: 0.8, scale: 1 }), lagoon: waterMat({ deep: '#21b8c4', amp: 0.4, scale: 1.4, glow: 0.24 }),
     neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
+  for (const k of ['plaster', 'classic', 'brick', 'glass', 'villa', 'shop', 'plain', 'tile', 'curb', 'grass', 'road']) streetGlow(MAT[k], k);
   MAT.signs.emissiveMap = MAT.signs.map; WD.signs.push(MAT.signs);
+}
+
+// Night street light without lights: surfaces near the ground pick up a glow that fades with height (sodium amber in Masr,
+// white LED in Egypt), and asphalt gets a sheen that mirrors the sky and the low sun. All of it is one term per pixel.
+const NIGHT_U = { uGlow: { value: 0 }, uSheen: { value: new THREE.Color(0, 0, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) }, uSunD: { value: new THREE.Vector3(0, 1, 0) } };
+const GLOW_K = { road: 1.15, grass: 0.35, glass: 0.4, shop: 0.95 };
+function streetGlow(m, kind) {
+  const road = kind === 'road';
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, NIGHT_U);
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWp; uniform float uGlow; uniform vec3 uSheen, uSunC, uSunD;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float city = smoothstep(-480.0, -430.0, vWp.z) * (1.0 - smoothstep(400.0, 470.0, abs(vWp.x))) * (1.0 - smoothstep(395.0, 430.0, vWp.z));
+        vec3 lampC = mix(vec3(1.0, 0.56, 0.24), vec3(0.72, 0.8, 1.0) * 0.7, smoothstep(60.0, 110.0, vWp.x));
+        float ripple = 0.72 + 0.28 * sin(vWp.x * 0.185) * sin(vWp.z * 0.165);
+        totalEmissiveRadiance += diffuseColor.rgb * lampC * (uGlow * city * ripple * exp(-max(vWp.y, 0.0) * 0.2) * ${(GLOW_K[kind] ?? 0.8).toFixed(2)});
+        ${road ? `vec3 V = normalize(cameraPosition - vWp); float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0), gr = 0.55 + diffuseColor.g * 1.6;
+        totalEmissiveRadiance += uSheen * fr * gr + uSunC * pow(max(dot(reflect(-uSunD, vec3(0.0, 1.0, 0.0)), V), 0.0), 24.0) * fr * gr;` : ''} }`);
+  };
+  m.customProgramCacheKey = () => 'glow' + kind;
 }
 
 // ---------- helpers ----------
@@ -231,7 +252,7 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
   }
   if (special === 'park') {
     P.box(cx, 0.15, cz, ix1 - ix0 + 6, 0.05, iz1 - iz0 + 6, '#6d9a4c');
-    for (let i = 0; i < 18; i++) { const x = R(ix0, ix1), z = R(iz0, iz1); inst('treeT', mtx(x, 0.2, z, 0, 1, R(2.5, 4), 1), '#5b4030'); inst('treeC', mtx(x, R(3.5, 5), z, R(0, 6), R(2.2, 3.4), R(1.8, 2.6), R(2.2, 3.4)), pick(['#3f6e2f', '#4d7d33', '#36622a'])); COL.box(x - .4, x + .4, z - .4, z + .4, 4); }
+    for (let i = 0; i < 18; i++) { const x = R(ix0, ix1), z = R(iz0, iz1); leafTree(x, z, 0.2, R(2.5, 4), R(2.4, 3.6)); COL.box(x - .4, x + .4, z - .4, z + .4, 4); }
     for (let i = 0; i < 6; i++) P.box(R(ix0, ix1), 0.2, R(iz0, iz1), 2.2, 0.5, 0.6, '#7a5a3a');
     sign(scene, 'حديقة الحي', '#2e6b2e', '#fff', cx, 3, z1 - 0.5, 0, 6, 1.2);
     return;
@@ -252,6 +273,11 @@ function masrBlock(scene, x0, x1, z0, z1, special) {
     P.geo(new THREE.ConeGeometry(1.5, 4, 8), mtx(nx, 32, nz), '#cfd9cf');
     P.geo(new THREE.ConeGeometry(0.15, 1.6, 4), mtx(nx, 34.8, nz), '#c9a64a');
     COL.box(nx - 2.2, nx + 2.2, nz - 2.2, nz + 2.2, 30);
+    // green neon: rings on the minaret balconies and round the dome, as on every neighbourhood mosque
+    const N = B('neon', cx, cz).b, ring = (x, y, z, r) => N.geo(new THREE.TorusGeometry(r, 0.07, 4, 24).rotateX(Math.PI / 2), mtx(x, y, z), '#1fe06a');
+    ring(nx, 18.4, nz, 2.68); ring(nx, 17.6, nz, 2.68); ring(nx, 26.35, nz, 2.18); ring(nx, 30, nz, 1.6); ring(mx, 11.1, mz, 7.62); ring(mx, 9.3, mz, 7.62);
+    for (let k = -3; k <= 3; k++) N.box(mx + k * 4, 0.5, mz + 14.06, 0.09, 7.6, 0.06, '#1fe06a', { ao: false });
+    SHOP_POOLS.push([mx, mz + 17, 0.2, 26, '#1c8a48'], [nx, nz, 0.2, 14, '#1c8a48']);
     return;
   }
   if (special === 'hospital') {
@@ -297,12 +323,6 @@ function villa(scene, x0, x1, z0, z1, face) {
   const door = { x: vx, z: vz + face * (d / 2 + 1.6) };
   WD.villas.push({ x: vx, z: vz, door, face });
   return door;
-}
-function palm(x, z, s = 1) {
-  const h = R(6, 10) * s;
-  inst('palmT', mtx(x, 0, z, 0, 1, h, 1, R(-.06, .06), R(-.06, .06)), '#7b5a3c');
-  inst('palmC', mtx(x, h, z, R(0, 6.28), s, s, s), pick(['#3f8a3a', '#4b9a3f', '#3a7c33']));
-  COL.box(x - .35, x + .35, z - .35, z + .35, h);
 }
 function compound(scene) {
   const W = WD.WALL, P = n => B('plain', n[0], n[1]).b;
@@ -460,15 +480,14 @@ function lamps() {
   for (const z of WD.ZS) for (let x = -392; x <= -58; x += 34) if (!WD.RXM.some(xx => Math.abs(xx - x) < 11)) pts.push([x, z + 7.5]);
   coastLampPts(pts);
   const pools = [];
-  for (const [x, z] of pts) { const y = groundY(x, z), masr = x < -45; inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), masr ? '#e6fff2' : '#ffe0b0');
-    pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 15 : 14, masr ? '#b8ffd8' : '#ffb35c']); }
+  for (const [x, z] of pts) { const y = groundY(x, z), masr = x < -45; inst('lampP', mtx(x, y, z, 0, 1, 1, 1), '#3a3a3a'); inst('lampB', mtx(x, y + 6.2, z), masr ? '#ffcf8a' : x < 100 ? '#ffe0b0' : '#eef4ff');
+    pools.push([x + (masr ? -2.2 : 0), z, y, masr ? 15 : 14, masr ? '#ffb066' : x < 100 ? '#ffb870' : '#c4d4f0']); }
   WD.poolPts = pools;
 }
 
 // ---------- street life: trees, parked cars, overhead wires ----------
 function streetTree(x, z) {
-  const h = R(2.6, 3.6);
-  inst('treeT', mtx(x, 0.15, z, 0, 1, h, 1), '#5b4030'); inst('treeC', mtx(x, h + 1.2, z, R(0, 6), R(2.2, 3.2), R(1.6, 2.2), R(2.2, 3.2)), pick(['#3f6e2f', '#4d7d33', '#36622a', '#56803a']));
+  leafTree(x, z, 0.15, R(2.6, 3.6), R(2.2, 3.1));
   COL.box(x - .3, x + .3, z - .3, z + .3, 4);
 }
 let PARKED = [];
@@ -559,14 +578,10 @@ function updateBoats(dt, t) {
 
 // ---------- instanced props ----------
 function flushInst(scene) {
-  const crown = (() => { const b = new Batch(); for (let k = 0; k < 9; k++) b.geo(new THREE.BoxGeometry(0.6, 0.06, 3.4), new THREE.Matrix4().makeRotationY(k / 9 * 6.283).multiply(new THREE.Matrix4().makeRotationX(0.45)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 1.6)), '#ffffff'); b.geo(new THREE.SphereGeometry(0.5, 6, 4), new THREE.Matrix4(), '#ffffff'); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); return g; })();
   const up = g => { g.translate(0, 0.5, 0); return g; };
   const lampPole = (() => { const b = new Batch(); b.geo(new THREE.CylinderGeometry(0.1, 0.14, 6.4, 6), mtx(0, 3.2, 0), '#fff'); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); return g; })();
   const D = {
-    palmT: [up(new THREE.CylinderGeometry(0.2, 0.32, 1, 6)), new THREE.MeshLambertMaterial()],
-    palmC: [crown, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })],
-    treeT: [up(new THREE.CylinderGeometry(0.25, 0.35, 1, 6)), new THREE.MeshLambertMaterial()],
-    treeC: [new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial()],
+    ...floraKinds(),
     dish: [new THREE.CylinderGeometry(0.5, 0.3, 0.12, 10), new THREE.MeshLambertMaterial()],
     umbP: [up(new THREE.CylinderGeometry(0.04, 0.04, 1, 4)), new THREE.MeshLambertMaterial()],
     umbC: [new THREE.ConeGeometry(1.5, 0.6, 8), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })],
@@ -576,12 +591,11 @@ function flushInst(scene) {
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
     dune: [new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial()],
   };
-  // foliage between the camera and the player dissolves (dithered, so no sorting) instead of filling the screen
-  for (const k of ['treeC', 'palmC', 'treeT', 'palmT']) nearFade(D[k][1]);
+  nearFade(D.lampP[1]); // a lamp post right in front of the camera dissolves, like the foliage does
   // one InstancedMesh per prop kind per 450 m cell, so whole cells drop out of the frustum (and the shadow pass)
   for (const k in INST) {
-    const [g, m] = D[k], cells = {};
-    for (const it of INST[k]) { const e = it[0].elements, key = Math.floor(e[12] / 450) + ':' + Math.floor(e[14] / 450); (cells[key] || (cells[key] = [])).push(it); }
+    const [g, m] = D[k], cells = {}, cell = k === 'palmC' || k === 'treeC' ? 200 : 450; // crowns carry the triangles: cull them finer
+    for (const it of INST[k]) { const e = it[0].elements, key = Math.floor(e[12] / cell) + ':' + Math.floor(e[14] / cell); (cells[key] || (cells[key] = [])).push(it); }
     for (const key in cells) {
       const list = cells[key], im = new THREE.InstancedMesh(g, m, list.length);
       list.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(c)); });
@@ -678,6 +692,12 @@ function buildWorld(scene) {
   const ah = { x: -88, z: 9.2 }; WD.pos.ahwa = ah;
   for (let k = 0; k < 7; k++) { const x = ah.x - 9 + k * 3; B('plain', x, 10).b.box(x, 0.15, 9.6, 0.9, 0.75, 0.9, '#7a5a3a'); inst('chair', mtx(x - 0.8, 0.15, 9.0, 0, 0.8, 0.6, 0.8), '#5b6e7a'); inst('chair', mtx(x + 0.8, 0.15, 10.0, 0, 0.8, 0.6, 0.8), '#5b6e7a'); }
   sign(scene, 'قهوة عم صلاح', '#1f4f3a', '#f6e7b4', -88, 3.4, 11.12, Math.PI, 7, 1.3);
+  // coloured bulbs strung over the ahwa and the streets around it
+  const festoon = (x, z0, z1, y) => { const N = B('neon', x, z0).b, W = B('plain', x, z0).b, n = Math.round((z1 - z0) / 1.1);
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, yy = y - Math.sin(t * Math.PI) * 1.3; N.geo(new THREE.OctahedronGeometry(0.13, 0), mtx(x, yy - 0.12, lerp(z0, z1, t)), ['#ffd37a', '#ff5a3c', '#5fd06a', '#ffd37a', '#5aa8ff'][k % 5]); W.box(x, yy, lerp(z0, z1, t), 0.03, 0.03, (z1 - z0) / n, '#222', { ao: false }); } };
+  for (const x of [-64, -76, -90, -104, -134, -150, -166, -206, -222, -238]) festoon(x, -11, 11, 7.6);
+  for (const z of [70, -70]) for (const x of [-70, -100, -150, -220]) festoon(x, z - 11, z + 11, 7.6);
+  for (let k = 0; k < 5; k++) SHOP_POOLS.push([ah.x - 8 + k * 4, 9.4, 0.17, 7, '#e08a3c']);
   // carts and stalls
   const cart = (x, z, c, label) => { const P = B('plain', x, z).b; P.box(x, 0.15, z, 2.4, 1.0, 1.2, c); P.box(x, 1.15, z, 2.6, 0.08, 1.4, '#eeeeee'); for (const s of [-1, 1]) P.box(x + s * 1.2, 1.15, z, 0.06, 1.2, 0.06, '#555'); P.box(x, 2.35, z, 2.8, 0.1, 1.6, '#c8102e'); COL.box(x - 1.2, x + 1.2, z - .6, z + .6, 1.2); sign(scene, label, '#ffffff', '#c8102e', x, 1.95, z + 0.75, 0, 2.4, 0.6); };
   cart(-150, 8.8, '#f2c14e', 'كشري'); WD.pos.koshary = { x: -150, z: 10.8 };

@@ -34,13 +34,21 @@ function grime(g, S, n = 14, a = 0.16) {
   for (let i = 0; i < n; i++) { const x = Math.random() * S, w = 6 + Math.random() * 40, y0 = Math.random() * S * 0.8, gr = g.createLinearGradient(0, y0, 0, y0 + 80 + Math.random() * 260);
     gr.addColorStop(0, rgba(70, 55, 40, a)); gr.addColorStop(1, rgba(70, 55, 40, 0)); g.fillStyle = gr; g.fillRect(x, y0, w, S); }
 }
+// a lit room seen from the street: brighter near the ceiling lamp, sometimes a curtain, a TV or someone at the window
+function litRoom(lg, x, y, w, h) {
+  const tv = Math.random() < 0.1, c = tv ? '#7fb0ff' : mpick(['#ffc978', '#ffd796', '#ffe2b0', '#ffbe66', '#e6f3ff']), d = new THREE.Color(c).multiplyScalar(0.3).getStyle();
+  const gr = lg.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c); gr.addColorStop(1, d); lg.fillStyle = gr; lg.fillRect(x, y, w, h);
+  if (Math.random() < 0.45) { lg.fillStyle = mpick(['rgba(120,50,20,.55)', 'rgba(150,110,60,.5)', 'rgba(60,80,60,.55)']); const cw = w * (0.25 + Math.random() * 0.2); lg.fillRect(x, y, cw, h); if (Math.random() < 0.5) lg.fillRect(x + w - cw, y, cw, h); }
+  if (Math.random() < 0.16) { const px = x + w * (0.35 + Math.random() * 0.3), s = h / 9; lg.fillStyle = '#1a0e06'; lg.beginPath(); lg.arc(px, y + h - s * 4.6, s, 0, 7); lg.fill(); lg.fillRect(px - s * 1.6, y + h - s * 3.5, s * 3.2, s * 3.5); }
+  lg.fillStyle = 'rgba(0,0,0,.55)'; lg.fillRect(x + w / 2 - 0.5, y, 1, h);
+}
 // a window with frame, recess shadow and either glass, shutters (sheesh) or a dark opening
 function cairoWindow(g, lg, x, y, w, h, o) {
   const k = o.k || 4; // px per lit px
   g.fillStyle = o.frame || '#d8cdb6'; g.fillRect(x - 8, y - 8, w + 16, h + 14);
   g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x - 8, y + h + 2, w + 16, 4); // sill shadow
   g.fillStyle = o.sill || '#e9e1cf'; g.fillRect(x - 12, y + h + 2, w + 24, 6);
-  const r = Math.random(), litP = o.lit ?? 0.45;
+  const r = Math.random(), litP = o.lit ?? 0.68;
   if (r < (o.shutter ?? 0.4)) { // wooden louvred shutters, sometimes one leaf open
     const sc = mpick(o.shutters || ['#56745a', '#7b5a3c', '#4d6b7a', '#8a6a3a', '#5d5d4f']); const open = Math.random() < 0.3;
     g.fillStyle = '#1d2226'; g.fillRect(x, y, w, h);
@@ -55,7 +63,7 @@ function cairoWindow(g, lg, x, y, w, h, o) {
     const gr = g.createLinearGradient(x, y, x + w * 0.4, y + h); gr.addColorStop(0, '#8fa9b8'); gr.addColorStop(0.5, '#3a4a55'); gr.addColorStop(1, '#232b31');
     g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillStyle = o.mullion || '#c8c4ba'; g.fillRect(x + w / 2 - 2, y, 4, h); g.fillRect(x, y + h * 0.33, w, 3);
     if (Math.random() < 0.35) { g.fillStyle = mpick(['rgba(240,236,225,.85)', 'rgba(210,190,150,.8)', 'rgba(170,40,40,.6)']); g.fillRect(x + 3, y + 3, w * R(0.2, 0.45), h - 6); } // curtain
-    if (Math.random() < litP) { lg.fillStyle = mpick(['#ffd28a', '#ffe2b0', '#e6f3ff', '#d8ecff', '#fff1d0']); lg.fillRect(x / k, y / k, w / k, h / k); }
+    if (Math.random() < litP) litRoom(lg, x / k, y / k, w / k, h / k);
   }
   if (Math.random() < (o.ac ?? 0.25)) { // split AC unit + drip stain
     const ax = x + R(-6, w - 40), ay = y + h + 14; g.fillStyle = '#efefe9'; g.fillRect(ax, ay, 52, 30); g.fillStyle = '#bdbdb5'; for (let k2 = 0; k2 < 5; k2++) g.fillRect(ax + 4, ay + 5 + k2 * 5, 30, 2);
@@ -89,7 +97,7 @@ function facade(kind) {
         g.fillStyle = '#1b2024'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + 30); g.arc(x + w / 2, y + 30, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.fill();
         const sc = mpick(['#3f6b4f', '#4e7a5c', '#6b4a30']); g.fillStyle = sc; g.fillRect(x + 3, y + 30, w / 2 - 5, h - 32); g.fillRect(x + w / 2 + 2, y + 30, w / 2 - 5, h - 32);
         for (let k = y + 36; k < y + h - 4; k += 9) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 6, k, w - 12, 3); }
-        if (Math.random() < 0.4) { g.fillStyle = '#1b2024'; g.fillRect(x + w / 2 + 2, y + 30, w / 2 - 5, h - 32); lg.fillStyle = '#ffd796'; lg.fillRect((x + w / 2) / 4, (y + 30) / 4, w / 8, (h - 32) / 4); }
+        if (Math.random() < 0.58) { g.fillStyle = '#1b2024'; g.fillRect(x + w / 2 + 2, y + 30, w / 2 - 5, h - 32); lg.fillStyle = '#ffd796'; lg.fillRect((x + w / 2) / 4, (y + 30) / 4, w / 8, (h - 32) / 4); }
         g.fillStyle = '#2a2a2a'; g.fillRect(x - 18, y + h - 34, w + 36, 4); for (let k = x - 16; k < x + w + 18; k += 9) g.fillRect(k, y + h - 34, 2, 38); // iron railing
       }
     }
@@ -102,7 +110,7 @@ function facade(kind) {
       g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, f * B + 26, S, 4);
       for (let b = 0; b < 4; b++) {
         g.fillStyle = '#a19d94'; g.fillRect(b * B, 0, 24, S); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(b * B + 24, 0, 4, S);
-        cairoWindow(g, lg, b * B + 82, f * B + 62, 104, 132, { frame: '#9a958b', sill: '#a8a399', shutter: 0.3, dark: 0.18, ac: 0.18, lit: 0.5, mullion: '#b9bcc0', laundry: 0.25 });
+        cairoWindow(g, lg, b * B + 82, f * B + 62, 104, 132, { frame: '#9a958b', sill: '#a8a399', shutter: 0.3, dark: 0.18, ac: 0.18, lit: 0.68, mullion: '#b9bcc0', laundry: 0.25 });
       }
     }
     grime(g, S, 8, 0.12);
@@ -161,6 +169,7 @@ function shopTex() {
   // night glow: the sign and the open shop's own interior, brightened (not a flat white panel)
   for (const [x, open] of lits) {
     lg.drawImage(c, x + 14, 8, sw - 28, 52, (x + 14) / 4, 2, (sw - 28) / 4, 13);
+    if (!open) { const gr = lg.createLinearGradient(0, sy0 / 4, 0, H / 4); gr.addColorStop(0, 'rgba(170,110,60,.8)'); gr.addColorStop(1, 'rgba(60,34,16,.5)'); lg.fillStyle = gr; lg.fillRect((x + 14) / 4, sy0 / 4, (sw - 28) / 4, (H - sy0) / 4); }
     if (open) { lg.drawImage(c, x + 14, sy0, sw - 28, H - sy0, (x + 14) / 4, sy0 / 4, (sw - 28) / 4, (H - sy0) / 4);
       lg.save(); lg.globalCompositeOperation = 'screen'; lg.fillStyle = mpick(['rgba(255,236,200,.5)', 'rgba(220,240,255,.5)']); lg.fillRect((x + 14) / 4, sy0 / 4, (sw - 28) / 4, (H - sy0) / 4); lg.restore(); }
   }
