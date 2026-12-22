@@ -93,6 +93,7 @@ function spawnAll() {
   npc('yasmine', { head: 11, hair: '#b08850', long: true, glasses: true, shirt: '#ffffff', pants: '#e8e3d3', skin: '#d6a27a' }, W.club.x, W.club.z - 1.5, 0);
   const guard = { suit: true, hairStyle: 'gel', shirt: '#1f1f1f', pants: '#1f1f1f', hair: '#111', glasses: true };
   npc('guard_main', guard, 103.5, -10.5, -Math.PI / 2); npc('guard_service', guard, 103.5, 140, -Math.PI / 2); npc('guard_sahel', guard, NC.GATE - 9, NC.WALLZ - 3.5, 0);
+  lifeSpawn();
   // markers
   makeMarkers();
 }
@@ -149,7 +150,7 @@ function makeMarkers() {
     g.visible = false; scene.add(g); return { g, c, mats, col: new THREE.Color(color) };
   };
   MK.target = mk('#ffd400', true);
-  MK.givers = Array.from({ length: 6 }, () => mk('#00e0c6', true));
+  MK.givers = Array.from({ length: 8 }, () => mk('#00e0c6', true));
   MK.shops = Array.from({ length: 12 }, () => mk('#ffffff', false));
 }
 // Markers dim at night (they are unlit, so bloom would blow them out) and fade as you walk into them, so they never hide you.
@@ -204,6 +205,7 @@ function bindInput() {
   $('mapClose').onclick = () => toggleMap(false);
   $('bm').onclick = () => { G.mapView = G.mapView === 'cairo' ? 'coast' : 'cairo'; drawBigMap(); };
   $('dlg').addEventListener('click', e => { if (!e.target.closest('button')) advance(); });
+  lifeUI();
   $('endKeep').onclick = () => { $('end').hidden = true; setPause(false); };
 }
 function look(dx, dy) { camYaw -= dx * 0.0028; camPitch = clamp(camPitch + dy * 0.002, 0.04, 1.15); lastLook = G.time; }
@@ -477,15 +479,16 @@ function storyTick() {
 }
 function missionAvailable(id) { const m = MIS[id]; return !G.done.includes(id) && m.req.every(r => G.done.includes(r)) && !(MS.cur && MS.cur.id === id); }
 function startMission(id, def) {
-  const m = def || MIS[id];
+  let m = def || MIS[id]; if (typeof m.steps === 'function') m = { ...m, make: m.steps, steps: [{ txt: m.title, at: P.pos, r: 1, act: 'wait' }] }; // built when the intro ends
   MS.cur = { id, m }; MS.step = -1; MS.pax = 0; MS.timer = 0;
-  const go = () => { toast(tr(STR.mission) + ': ' + tr(m.title), 2.5, 'mission'); nextStep(); };
+  const go = () => { if (m.make) m.steps = m.make(); toast(tr(STR.mission) + ': ' + tr(m.title), 2.5, 'mission'); nextStep(); };
   if (m.intro) dialog(m.intro, go); else go();
 }
 function nextStep() {
-  const m = MS.cur.m; MS.step++; MS.wait = 0; MS.busy = false;
+  const m = MS.cur.m; do MS.step++; while (m.steps[MS.step] && m.steps[MS.step].skip && m.steps[MS.step].skip()); MS.wait = 0; MS.busy = false;
   if (m.timer && MS.step === m.timer[0]) MS.timer = m.timer[1];
   if (MS.step >= m.steps.length) return completeMission();
+  if (m.steps[MS.step].enter) m.steps[MS.step].enter();
   AU.blip(true);
 }
 function completeMission() {
@@ -512,16 +515,19 @@ function finishStep(s) { if (s.done) { MS.busy = true; s.done(() => nextStep());
 // repeatable jobs
 function jobBus() {
   const hl = talkLine('hamada'); if (hl) say(G.npcs.hamada, line(hl), 3.5);
-  const st = [...BUS_STOPS].sort(() => Math.random() - .5).slice(0, 3), pay = G.flags.generous ? 210 : 90;
+  const st = [...BUS_STOPS].sort(() => Math.random() - .5).slice(0, 3), pay = busPay();
   const steps = [{ txt: { ar: 'اركب ميكروباص [F]', en: 'Get in a microbus [F]' }, at: () => { const b = G.vehicles.find(v => v.type === 'microbus' && !v.ai); return b ? b.pos : WD.pos.station; }, r: 5, act: 'cond', check: () => P.vehicle && P.vehicle.type === 'microbus' }];
   st.forEach(([p, sh]) => steps.push({ txt: { ar: 'وقف للركاب عند العلامة', en: 'Stop for riders at the marker' }, at: p, r: 10, act: 'stop', need: needBus, done(n) { board(RI(3, 6), sh); n(); } }));
-  steps.push({ txt: { ar: 'نزّل الركاب في موقف كورنيش إمبابة', en: 'Drop riders at the Imbaba corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus, done(n) { earn(pay); n(); } });
-  startMission('job', { title: { ar: 'وردية ميكروباص', en: 'Microbus shift' }, job: true, timer: [1, 300], steps });
+  steps.push({ txt: { ar: 'نزّل الركاب في موقف كورنيش إمبابة', en: 'Drop riders at the Imbaba corniche stand' }, at: { x: -46, z: -300 }, r: 11, act: 'stop', need: needBus, done(n) { earn(Math.max(0, pay + (MS.extra || 0))); n(); } });
+  busTwist(steps);
+  startMission('job', { title: { ar: 'وردية ميكروباص', en: 'Microbus shift' }, job: true, timer: [1, 300], steps, fail() { LIFE.officer = false; } });
 }
 function jobDelivery() {
   const v = mpick(WD.villas.filter(x => x !== WD.villa17));
-  startMission('job', { title: { ar: 'دليفري كشري', en: 'Koshary delivery' }, job: true, timer: [0, 210], steps: [
-    { txt: { ar: 'وصّل الطلب للفيلا [E]', en: 'Deliver to the villa [E]' }, at: v.door, r: 4.5, act: 'e', done(n) { say(P, line(mpick(EGYPT_CHAT)), 3); earn(45 + RI(0, 2) * 5); n(); } }] });
+  const steps = [
+    { txt: { ar: 'وصّل الطلب للفيلا [E]', en: 'Deliver to the villa [E]' }, at: v.door, r: 4.5, act: 'e', done(n) { say(P, line(mpick(EGYPT_CHAT)), 3); earn(45 + RI(0, 2) * 5); n(); } }];
+  foodTwist(steps, v);
+  startMission('job', { title: { ar: 'دليفري كشري', en: 'Koshary delivery' }, job: true, timer: [0, 210], steps });
 }
 
 // Madame Nour's padel run, once a day for her driver. She only gets into a car she'd be seen in, and she tips in dollars.
@@ -628,19 +634,25 @@ function candidates() {
   const out = [], near = (p, r) => p && Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < r;
   if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s && s.act === 'e' && !MS.busy && !MS.hint && near(stepTarget(s), s.r)) out.push({ label: tr(s.txt).replace(/\s*\[E\]/, ''), fn: () => finishStep(s) }); }
   if (!MS.cur && !P.vehicle) {
-    for (const id in MIS) { const m = MIS[id]; if (!m.giver || !missionAvailable(id)) continue; const pos = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; if (near(pos, 4)) out.push({ label: tr(STR.mission) + ': ' + tr(m.title), fn: () => startMission(id) }); }
-    if (G.done.includes('m2') && near(G.npcs.hamada.pos, 4)) out.push({ label: L.lang === 'ar' ? `وردية ميكروباص (+${egp(G.flags.generous ? 210 : 90)})` : `Microbus shift (+${egp(G.flags.generous ? 210 : 90)})`, fn: jobBus });
+    for (const id in MIS) { const m = MIS[id]; if (!m.giver || !missionAvailable(id)) continue; const pos = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; if (near(pos, 4)) out.push({ label: tr(STR.mission) + ': ' + tr(m.title), m: true, fn: () => startMission(id) }); }
     if (G.done.includes('m3') && near(WD.pos.koshary, 4)) out.push({ label: L.lang === 'ar' ? 'دليفري لـ Egypt (+٤٥)' : 'Delivery to Egypt (+45)', fn: jobDelivery });
   }
+  lifeCands(near, out);
   if (!P.vehicle && !MS.busy) for (const [k, to] of [['busCairo', 'busSahel'], ['busSahel', 'busCairo']]) if (near(WD.pos[k], 3.5)) {
     const p = Math.round(price(120)); out.push({ label: (to === 'busSahel' ? (L.lang === 'ar' ? 'أتوبيس الساحل ← الساحل الطيب' : 'Sahel bus → Good Sahel') : (L.lang === 'ar' ? 'أتوبيس ← القاهرة (الدقي)' : 'Bus → Cairo (Dokki)')) + ' — ' + egp(p), fn: () => takeBus(to, p) });
   }
-  if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, fn: () => buy(k) }); }
+  if (!P.vehicle) for (const k in SHOPS) if (near(WD.pos[k], 3.4)) { const s = SHOPS[k]; out.push({ label: `${tr(s.item)} — ${s.base ? egp(price(s.base)) : (L.lang === 'ar' ? 'ببلاش' : 'free')}`, life: k === 'ahwa', fn: () => buy(k) }); }
   if (P.vehicle && Math.abs(P.vehicle.speed) < 2 && nourReady() && near(G.npcs.nour.pos, 12.5)) out.push({ label: L.lang === 'ar' ? 'وصّل نور للبادل (بقشيش بالدولار)' : 'Drive Nour to padel (tip in $)', fn: nourPickup });
   if (!P.vehicle && !DLG.open) for (const k of ['omhassan', 'abusamir', 'soheir', 'reda', 'nour', 'yasmine']) { const n = G.npcs[k]; if (n && !n.hidden && near(n.pos, 3.2) && hasTalk(k)) out.push({ label: (L.lang === 'ar' ? 'كلّم ' : 'Talk to ') + tr(WHO[k]), fn: () => { if (!n.waved) { n.waved = true; gesture(n, 'wave', 1.4); } const l = talkLine(k); l && say(n, line(l), 4.5); } }); }
   return out;
 }
-function interact() { const c = candidates()[0]; if (c) c.fn(); }
+function interact() {
+  const c = candidates(); if (!c.length) return;
+  // a mission and something of your own with the same person: let the player choose
+  let go = null;
+  if (c[0].m && c.some(x => x.life)) return dialog([{ who: 'you', ar: '…', en: '…', choices: [...c.filter(x => x.m || x.life).slice(0, 3).map(x => ({ ar: esc(x.label), en: esc(x.label), fn: () => { go = x.fn; } })), { ar: 'لا، شكرًا', en: 'Not now' }] }], () => go && go());
+  c[0].fn();
+}
 // the long-distance bus: three hours of the Desert Road in one cut
 function takeBus(to, p) {
   if (G.money < p) { toast(L.lang === 'ar' ? 'الفلوس مش مكفية' : 'Not enough money', 2.5, 'bad'); return; }
@@ -932,7 +944,7 @@ function newDay() {
   // Hajj Reda's "on the 1st": he does pay… in pounds that buy less
   const f = G.flags;
   if (f.covered && !f.repaid) { f.repaid = true; f.repaidLost = Math.max(1, Math.round((1 - (f.coverIdx || 1) / G.priceIdx) * 100)); setTimeout(() => { earn(50); toast(fmt(REDA_PAID, { p: num(f.repaidLost) }), 5.5, 'good'); save(); }, 5000); }
-  save();
+  lifeDay(); save();
 }
 let tick = 0, chatT = 3, frameN = 0;
 const SHAKE = { on: (() => { try { return localStorage.getItem('masr-egypt-shake') !== 'off'; } catch (e) { return true; } })() };
@@ -952,6 +964,7 @@ function worldUpdate(dt) {
   if (tick % 20 === 0) for (const p of G.peds) if (p.parked || (p.state === 'walk' && Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) > 175)) relocatePed(p, false);
   if (G.peds.length > 52) { const i = G.peds.findIndex(p => Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) > 120); if (i >= 0) { scene.remove(G.peds[i].g); G.peds.splice(i, 1); } }
   for (const k in G.npcs) { const n = G.npcs[k], near = !n.hidden && Math.abs(n.pos.x - P.pos.x) < 120 && Math.abs(n.pos.z - P.pos.z) < 120; n.g.visible = near; if (near) n.update(dt); }
+  updateExtras(dt); lifeTick(dt);
   // chatter
   chatT -= dt;
   if (chatT < 0) {
@@ -985,7 +998,7 @@ function gates(dt) {
       if (inside) want = 1;
       else {
         const v = P.vehicle, vt = v && v.type; let ok = false, guard;
-        if (g.id === 'main') { ok = G.egypt >= 50 || vt === 'suv' || vt === 'golf' || G.flags.staff; guard = G.npcs.guard_main; }
+        if (g.id === 'main') { ok = LIFE.pass || G.egypt >= 50 || vt === 'suv' || vt === 'golf' || G.flags.staff; guard = G.npcs.guard_main; }
         else if (g.id === 'service') { ok = !v || ['scooter', 'toktok', 'cart', 'golf'].includes(vt); guard = G.npcs.guard_service; }
         else { ok = G.egypt >= 75 || vt === 'suv'; guard = G.npcs.guard_sahel; }
         want = ok ? 1 : 0;
@@ -1006,7 +1019,7 @@ function gates(dt) {
 }
 
 // ---------- lighting / sky ----------
-const SHADOW_R = 70;
+const SHADOW_R = 70, _party = new THREE.Color();
 let EXs = 0;
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C('#3f86cf'), dayHzM: C('#e9d3ab'), dayHzE: C('#cfe6f6'), setTop: C('#3a4a8a'), setHz: C('#f59a52'), nightTop: C('#04070f'), nightHz: C('#141c33'),
@@ -1032,19 +1045,21 @@ function lighting() {
   else { sun.color.copy(SKY.sunDay).lerp(SKY.sunSet, dusk); sun.intensity = 0.3 + 3.1 * day; }
   sun.shadow.intensity = moonUp ? 0.5 : 0.78 + 0.1 * ex;
   hemi.color.copy(SKY.hemiNight).lerp(SKY.hemiDay, day).lerp(SKY.setHz, dusk * 0.25); hemi.groundColor.copy(SKY.gndNight).lerp(SKY.gndDay, day);
-  hemi.intensity = 0.95 + 0.85 * day; setActorEnvLevel(lerp(0.12, 1, day));
+  const party = CLUB.c ? night * clamp(1.5 - Math.hypot(CLUB.x - cam.position.x, CLUB.z - cam.position.z) / 40, 0, 1) : 0; if (party) hemi.color.lerp(_party.setHSL((G.time * 0.07) % 1, 0.45, 0.72), party * 0.6);
+  hemi.intensity = 0.95 + 0.85 * day + party * 2.2; setActorEnvLevel(lerp(0.12, 1, day));
   // water
   for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; u.dayK.value = day; }
   // the city lights up as it gets properly dark (smoothstep on darkness, not a linear fade)
   let dark = clamp(1 - day * 1.3, 0, 1); dark = dark * dark * (3 - 2 * dark);
-  for (const m of WD.mats) m.emissiveIntensity = dark * (m === MAT.shop ? 0.62 : 1.0);
-  for (const m of WD.signs) m.emissiveIntensity = dark * 0.55;
-  if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark));
-  if (RD.pools) RD.pools.material.opacity = dark * 0.42;
+  const grid = LIFE.grid; // power cuts
+  for (const m of WD.mats) m.emissiveIntensity = grid * dark * (m === MAT.shop ? 0.62 : 1.0);
+  for (const m of WD.signs) m.emissiveIntensity = grid * dark * 0.55;
+  if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark * grid));
+  if (RD.pools) RD.pools.material.opacity = grid * dark * 0.42;
   NIGHT.dark = dark; FLORA.uT.value = G.time;
   // street glow, and the asphalt's sheen: horizon colour at grazing angles plus a streak under a low sun
-  NIGHT_U.uGlow.value = dark * 0.62; NIGHT_U.uSheen.value.copy(hz).multiplyScalar(0.1 + 0.32 * dusk + 0.1 * night); NIGHT_U.uSunD.value.copy(_sd); NIGHT_U.uSunC.value.copy(SKY.sunSet).multiplyScalar(dusk * 1.5 * clamp(el * 20 + 1, 0, 1));
-  MAT.neon.color.setScalar(lerp(0.7, 3.2, dark));
+  NIGHT_U.uGlow.value = grid * dark * 0.62; NIGHT_U.uSheen.value.copy(hz).multiplyScalar(0.1 + 0.32 * dusk + 0.1 * night); NIGHT_U.uSunD.value.copy(_sd); NIGHT_U.uSunC.value.copy(SKY.sunSet).multiplyScalar(dusk * 1.5 * clamp(el * 20 + 1, 0, 1));
+  MAT.neon.color.setScalar(lerp(0.7, 3.2, dark) * (0.12 + 0.88 * grid));
   lightM.emissiveIntensity = 0.15 + dark * 3; tailM.emissiveIntensity = 0.25 + dark * 2; LOD_U.uHead.value = lightM.emissiveIntensity; LOD_U.uTail.value = tailM.emissiveIntensity;
   // grade: warm dusty Masr, clean saturated Egypt, cool nights
   if (RD.grade) { const u = RD.grade.uniforms;
@@ -1099,6 +1114,7 @@ function hud(force) {
   $('identLbl').textContent = tr(IDENT[identIdx()][1]);
   $('hp').style.width = clamp(G.health, 0, 100) + '%';
   $('heat').innerHTML = G.heat > 0.05 ? Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.ceil(G.heat) ? 'on' : ''}"></i>`).join('') : '';
+  lifeHud();
   // mission panel
   const mp = $('mission');
   if (MS.cur && MS.cur.m.steps[MS.step]) {
@@ -1127,6 +1143,7 @@ function markerList() {
   if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s) { const t = stepTarget(s); out.push({ x: t.x, z: t.z, c: '#ffd400', big: true }); } }
   else for (const id in MIS) { const m = MIS[id]; if (m.giver && missionAvailable(id)) { const p = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; out.push({ x: p.x, z: p.z, c: '#00e0c6', big: true, id }); } }
   if (!MS.cur) { if (G.done.includes('m2')) out.push({ x: G.npcs.hamada.pos.x, z: G.npcs.hamada.pos.z, c: '#7fd3ff' }); if (G.done.includes('m3')) out.push({ x: WD.pos.koshary.x, z: WD.pos.koshary.z, c: '#7fd3ff' }); if (nourReady()) out.push({ x: G.npcs.nour.pos.x, z: G.npcs.nour.pos.z, c: '#7fd3ff' }); }
+  for (const p of lifeMarks()) out.push({ x: p.x, z: p.z, c: '#ff8a5c' });
   if (G.police) out.push({ x: G.police.pos.x, z: G.police.pos.z, c: '#ff3b3b' });
   return out;
 }
@@ -1207,8 +1224,9 @@ function showEnding() {
   if (f.invited) extra.push(['ياسمين وصحابها جم الساحل الطيب وأكلوا درة. نزلوا ستوري: «so authentic».', 'Yasmine and friends came to Good Sahel for corn. Their story caption: "so authentic".']);
   if (f.stayed) extra.push(['فضلت في الحفلة. ماقدرتش تشتري ولا كوباية… بس الأغاني كانت حلوة.', 'You stayed at the party. You couldn\'t afford a single drink… but the music was good.']);
   if (G.stats.sayes) extra.push([`دفعت للسايس ${num(G.stats.sayes)} مرة. محدش عارف هو بيظهر منين.`, `You paid the parking guy ${G.stats.sayes} times. Nobody knows where he comes from.`]);
+  lifeEnding(extra);
   const pct = Math.round((G.priceIdx - 1) * 100);
-  const stats = [`في ${num(G.day)} يوم: الأسعار زادت ${num(pct)}٪، والدولار من ٤٩٫٦٠ لـ ${usd}، واتسألت «الدولار بكام؟» ${num(G.stats.asked)} مرة.`, `In ${G.day} day(s), prices rose ${pct}%, the dollar went from 49.60 to ${usd}, and you were asked "what's the dollar at?" ${G.stats.asked} times.`];
+  const stats = [`في ${num(G.day)} ${G.day >= 3 && G.day <= 10 ? 'أيام' : 'يوم'}: الأسعار زادت ${num(pct)}٪، والدولار من ٤٩٫٦٠ لـ ${usd}، واتسألت «الدولار بكام؟» ${num(G.stats.asked)} مرة.`, `In ${G.day} day(s), prices rose ${pct}%, the dollar went from 49.60 to ${usd}, and you were asked "what's the dollar at?" ${G.stats.asked} times.`];
   const meter = G.egypt < 0 ? (A ? `عداد الهوية: مصر ${num(Math.round(-G.egypt))}` : `Identity meter: Masr ${Math.round(-G.egypt)}`) : (A ? `عداد الهوية: Egypt ${num(Math.round(G.egypt))}` : `Identity meter: Egypt ${Math.round(G.egypt)}`);
   $('endTitle').textContent = A ? T[0] : T[1];
   $('endBody').innerHTML = [body, ...extra].map(l => `<p>${esc(A ? l[0] : l[1])}</p>`).join('') + `<p class="stat">${esc(A ? stats[0] : stats[1])}<br>${esc(meter)}</p>` +
@@ -1251,7 +1269,8 @@ function loop() {
     MK.target.g.visible = false; MK.givers.forEach(m => m.g.visible = false); MK.shops.forEach(m => m.g.visible = false);
     if (MS.cur) { const s = MS.cur.m.steps[MS.step]; if (s && !MS.busy) { const t = stepTarget(s); placeMk(MK.target, t.x, t.z, s.r > 6 ? 2.5 : 1); } }
     else { let i = 0; for (const id in MIS) { const m = MIS[id]; if (m.giver && missionAvailable(id) && i < MK.givers.length) { const p = m.giver === 'bridge' ? WD.pos.bridge : G.npcs[m.giver].pos; placeMk(MK.givers[i++], p.x, p.z); } } }
-    let j = 0; for (const k of [...Object.keys(SHOPS), 'busCairo', 'busSahel']) { const p = WD.pos[k]; if (p && j < MK.shops.length && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) placeMk(MK.shops[j++], p.x, p.z, 0.6); }
+    let j = 0; for (const p of lifeMarks()) placeMk(MK.shops[j++], p.x, p.z, 0.7);
+    for (const k of [...Object.keys(SHOPS), 'busCairo', 'busSahel']) { const p = WD.pos[k]; if (p && j < MK.shops.length && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) placeMk(MK.shops[j++], p.x, p.z, 0.6); }
     hud(); if (tick % 2 === 0) minimap();
     blobsUpdate();
     if (tick % 1800 === 0) save();

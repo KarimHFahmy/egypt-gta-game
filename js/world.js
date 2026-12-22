@@ -147,7 +147,7 @@ function streetGlow(m, kind) {
   const road = kind === 'road';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, NIGHT_U);
-    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWp = (modelMatrix * wq).xyz; }');
     sh.fragmentShader = 'varying vec3 vWp; uniform float uGlow; uniform vec3 uSheen, uSunC, uSunD;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float city = smoothstep(-480.0, -430.0, vWp.z) * (1.0 - smoothstep(400.0, 470.0, abs(vWp.x))) * (1.0 - smoothstep(395.0, 430.0, vWp.z));
         vec3 lampC = mix(vec3(1.0, 0.56, 0.24), vec3(0.72, 0.8, 1.0) * 0.7, smoothstep(60.0, 110.0, vWp.x));
@@ -353,7 +353,7 @@ function compound(scene) {
     for (let a = 0; a < nxp; a++) for (let b = 0; b < nzp; b++) {
       const px0 = lerp(x0, x1, a / nxp), px1 = lerp(x0, x1, (a + 1) / nxp), pz0 = lerp(z0, z1, b / nzp), pz1 = lerp(z0, z1, (b + 1) / nzp);
       let face = (pz0 + pz1) / 2 > cz ? 1 : -1; if (j === 0) face = 1; if (j === zs.length - 2) face = -1;
-      villa(scene, px0, px1, pz0, pz1, face);
+      villa(scene, px0, px1, pz0, pz1, face); dressPlot(px0, px1, pz0, pz1, face, a > 0, b > 0);
     }
   }
   // gates
@@ -581,12 +581,10 @@ function flushInst(scene) {
   const up = g => { g.translate(0, 0.5, 0); return g; };
   const lampPole = (() => { const b = new Batch(); b.geo(new THREE.CylinderGeometry(0.1, 0.14, 6.4, 6), mtx(0, 3.2, 0), '#fff'); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); return g; })();
   const D = {
-    ...floraKinds(),
+    ...floraKinds(), ...dressKinds(),
     dish: [new THREE.CylinderGeometry(0.5, 0.3, 0.12, 10), new THREE.MeshLambertMaterial()],
     umbP: [up(new THREE.CylinderGeometry(0.04, 0.04, 1, 4)), new THREE.MeshLambertMaterial()],
     umbC: [new THREE.ConeGeometry(1.5, 0.6, 8), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })],
-    chair: [up(new THREE.BoxGeometry(0.5, 0.8, 0.5)), new THREE.MeshLambertMaterial()],
-    lounge: [up(new THREE.BoxGeometry(0.7, 0.3, 1.9)), new THREE.MeshLambertMaterial()],
     lampP: [lampPole, new THREE.MeshLambertMaterial()],
     lampB: [new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#777' })],
     dune: [new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial()],
@@ -594,13 +592,13 @@ function flushInst(scene) {
   nearFade(D.lampP[1]); // a lamp post right in front of the camera dissolves, like the foliage does
   // one InstancedMesh per prop kind per 450 m cell, so whole cells drop out of the frustum (and the shadow pass)
   for (const k in INST) {
-    const [g, m] = D[k], cells = {}, cell = k === 'palmC' || k === 'treeC' ? 200 : 450; // crowns carry the triangles: cull them finer
+    const [g, m] = D[k], cells = {}, cell = k === 'palmC' || k === 'treeC' ? 200 : NEARBY[k] ? 130 : 450; // crowns carry the triangles: cull them finer
     for (const it of INST[k]) { const e = it[0].elements, key = Math.floor(e[12] / cell) + ':' + Math.floor(e[14] / cell); (cells[key] || (cells[key] = [])).push(it); }
     for (const key in cells) {
       const list = cells[key], im = new THREE.InstancedMesh(g, m, list.length);
       list.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(c)); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
-      im.castShadow = k !== 'lampB' && k !== 'chair'; im.receiveShadow = false;
+      im.castShadow = !NOSHADOW[k]; im.receiveShadow = !!DECALS[k]; im.userData.cut = NEARBY[k] || 0;
       scene.add(im);
     }
     if (k === 'lampB') WD.lamps = m;
@@ -637,7 +635,7 @@ function buildCullList(scene) {
     if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const bs = (o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere).clone().applyMatrix4(o.matrixWorld);
     if (bs.radius > 600) continue; // ground, sea, river
-    WD.cullList.push([o, bs.center.x, bs.center.z, bs.radius]);
+    WD.cullList.push([o, bs.center.x, bs.center.z, bs.radius - (o.userData.cut || 0)]);
   }
 }
 
@@ -690,7 +688,7 @@ function buildWorld(scene) {
   sidewalk(-42, -37.5, -382, 395, '#cfc5b0', false);
   // ahwa furniture (north sidewalk of block 4,6)
   const ah = { x: -88, z: 9.2 }; WD.pos.ahwa = ah;
-  for (let k = 0; k < 7; k++) { const x = ah.x - 9 + k * 3; B('plain', x, 10).b.box(x, 0.15, 9.6, 0.9, 0.75, 0.9, '#7a5a3a'); inst('chair', mtx(x - 0.8, 0.15, 9.0, 0, 0.8, 0.6, 0.8), '#5b6e7a'); inst('chair', mtx(x + 0.8, 0.15, 10.0, 0, 0.8, 0.6, 0.8), '#5b6e7a'); }
+  dressAhwa(scene, ah);
   sign(scene, 'قهوة عم صلاح', '#1f4f3a', '#f6e7b4', -88, 3.4, 11.12, Math.PI, 7, 1.3);
   // coloured bulbs strung over the ahwa and the streets around it
   const festoon = (x, z0, z1, y) => { const N = B('neon', x, z0).b, W = B('plain', x, z0).b, n = Math.round((z1 - z0) / 1.1);
@@ -728,6 +726,7 @@ function buildWorld(scene) {
   const cm = (geo, x, y, z) => { const m = new THREE.Mesh(geo, cit); m.position.set(x, y, z); CG.add(m); };
   cm(new THREE.BoxGeometry(260, 60, 120), 0, 30, 0); cm(new THREE.BoxGeometry(90, 40, 90), 0, 80, 0); cm(new THREE.SphereGeometry(42, 20, 10, 0, 6.3, 0, 1.6), 0, 100, 0);
   for (const s of [-1, 1]) { cm(new THREE.SphereGeometry(22, 14, 8, 0, 6.3, 0, 1.6), s * 50, 100, 0); cm(new THREE.CylinderGeometry(4, 5, 150, 8), s * 52, 135, 52); cm(new THREE.ConeGeometry(5, 26, 8), s * 52, 223, 52); }
+  dressMasr(); dressRoad(); dressEgypt(); lifeWorld(scene);
   lamps(); flushInst(scene); parkedBatch(scene);
   WD.poolPts.push(...SHOP_POOLS); makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
   const CAST = { plaster: 1, classic: 1, brick: 1, glass: 1, villa: 1, plain: 1 };

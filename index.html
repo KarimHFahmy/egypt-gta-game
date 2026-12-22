@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Masr or Egypt?</title>
-<meta name="claude:search" content="An open-world 3D driving and walking game about the two sides of Egypt, set in Cairo, Giza and the North Coast, playable in Egyptian Arabic and English. Players drive toktoks, microbuses and luxury SUVs along real streets (Tahrir, Faisal, El Haram, Sudan St, 26th of July, the Nile Corniche) between working-class Masr in Dokki, Imbaba and Bulaq El Dakrour and the gated Fifth Settlement compounds of Egypt, crossing Kasr El Nil Bridge past its lions, Cairo Tower, feluccas and houseboats. Drive the Cairo–Alexandria Desert Road to the Mediterranean coast: the public beaches of Good Sahel and the walled resorts of Evil Sahel, or take the Sahel bus. Missions include microbus shifts, koshary deliveries and getting into a members-only beach club. Arabic shopfronts, bilingual street signs, HDR bloom, day-night cycle, inflation, minimap and a branching ending.">
+<meta name="claude:search" content="Masr or Egypt? is a bilingual Egyptian Arabic and English open-world 3D browser game about the two sides of one country. Walk and drive through Cairo, Giza and the North Coast, take microbus shifts, pay the rent, save for your own microbus, and play ten story missions linking the ahwa and the compound. Works on phones and computers and saves progress in the browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
 <style>
@@ -110,6 +110,8 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 #bm{width:100%;aspect-ratio:1;border-radius:12px;display:block}
 #end .panel{width:min(680px,100%)}
 #endBody p{margin:0 0 10px;font-size:17px}#endBody .stat{color:#ffd27a;font-weight:700}#endBody .close{font-family:Lalezar,Cairo;font-size:24px;line-height:1.25;color:#fff;margin-top:14px}
+#card{z-index:16}#card .panel{width:min(480px,100%);padding:14px}#cardImg{width:100%;max-height:66vh;object-fit:contain;border-radius:12px;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}#cardShare,#cardSave{background:var(--sand);color:#1a140e;font-weight:800}#card .note{margin:0}
+#bills{display:flex;flex-wrap:wrap;gap:6px}#bills span{font-weight:800;font-size:13px;background:var(--panel);padding:2px 10px;border-radius:999px}#bills .due{color:#ffb59a}
 #endKeep{background:var(--sand);color:#1a140e;font-weight:800;justify-self:start}
 
 /* ---------- touch ---------- */
@@ -195,6 +197,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
   <div class="tl">
     <div id="moneyBox"><span id="money" class="big"></span><span id="usd"></span></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="clock"></span><div id="hpWrap"><div id="hp"></div></div><div id="heat"></div></div>
+    <div id="bills" hidden></div>
     <div id="meter">
       <div class="q" data-t="meterQ"></div>
       <div class="ends" dir="ltr"><span data-t="zoneMasr">مصر</span><span data-t="zoneEgypt">Egypt</span></div>
@@ -217,13 +220,15 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 
 <div id="pause" class="ov" hidden><div class="panel">
   <h2 class="big" data-t="paused"></h2>
-  <div class="row"><button id="pResume" data-t="resume"></button><button id="pLang" data-t="lang"></button><button id="pSound"></button><button id="pShake"></button><button id="pGfx"></button><button id="pRestart" data-t="restart"></button></div>
+  <div class="row"><button id="pResume" data-t="resume"></button><button id="pLang" data-t="lang"></button><button id="pSound"></button><button id="pShake"></button><button id="pGfx"></button><button id="pCard" data-t="card"></button><button id="pRestart" data-t="restart"></button></div>
   <ul class="ctrl" id="ctrlList2"></ul>
 </div></div>
 
 <div id="bigmap" class="ov" hidden><div class="panel"><canvas id="bm" width="900" height="900"></canvas><button id="mapClose" data-t="close"></button></div></div>
 
-<div id="end" class="ov" hidden><div class="panel"><h2 class="big" id="endTitle"></h2><div id="endBody"></div><button id="endKeep" data-t="keep"></button></div></div>
+<div id="end" class="ov" hidden><div class="panel"><h2 class="big" id="endTitle"></h2><div id="endBody"></div><div class="row"><button id="endKeep" data-t="keep"></button><button id="cardBtn" data-t="card"></button></div></div></div>
+
+<div id="card" class="ov" hidden><div class="panel"><img id="cardImg" alt=""><div class="row"><button id="cardShare" data-t="cardShare" hidden></button><button id="cardSave" data-t="cardSave"></button><button id="cardClose" data-t="close"></button></div><p class="note" data-t="cardHint"></p></div></div>
 
 <div id="touch" hidden>
   <div id="joy"><div id="knob"></div></div>
@@ -241,8 +246,10 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 <script src="js/flora.js"></script>
 <script src="js/world.js"></script>
 <script src="js/coast.js"></script>
+<script src="js/dress.js"></script>
 <script src="js/people.js"></script>
 <script src="js/actors.js"></script>
 <script src="js/game.js"></script>
+<script src="js/life.js"></script>
 </body>
 </html>

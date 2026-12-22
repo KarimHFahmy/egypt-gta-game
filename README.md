@@ -22,14 +22,27 @@ microbus station skips the drive. The big map (M) has two sheets, Cairo and the 
 
 ## Story
 
-Six missions: a morning at the ahwa, a microbus shift, a koshary delivery into the compound, the
-neighbourhood gam'eya, the two Sahels, and a last look from Kasr El Nil Bridge. Choices are stored as
+Ten missions. The first six are a morning at the ahwa, a microbus shift, a koshary delivery into the compound, the
+neighbourhood gam'eya, the two Sahels, and a last look from Kasr El Nil Bridge. Four more link the two sides: Om Hassan
+needs the clinic behind the wall, Hamada's microbus gets towed, Yasmine asks to see where you live, and the power goes out
+on match night. Choices are stored as
 story flags and come back later:
 - named characters say new lines once a mission is behind you (Salah, Fathy, Hamada, Om Hassan, Hajj Reda,
   Nour, Yasmine…);
 - if you cover Hajj Reda's 50 pounds, he pays it back the next day, worth less after inflation;
 - if you invite Yasmine to Good Sahel, she turns up at Sayed's corn cart;
 - the ending reads all of it back.
+
+## Making a living
+
+`js/life.js` holds everything outside the main story:
+- Rent (plus the gam'eya, once you've joined) falls due every three days and rises with prices. Miss it once and Om Hassan
+  covers you. Miss it twice and you either take Nour's job or sleep at the ahwa.
+- The microbus fund: Hamada has a used one for sale, and its price climbs with inflation and the dollar. What you put in counts at
+  that day's price. Once it's yours, your pay goes up with prices too.
+- Shifts and deliveries go sideways: a rider who won't pay, a checkpoint, a power cut, a sheep, the wrong villa.
+- A two-week calendar has match nights at the ahwa and Ramadan nights with lanterns and a free iftar table.
+- "My card" (pause menu and ending) draws a picture of your story to save or share.
 
 Saves are versioned (older saves are migrated on load). Camera shake can be turned off in the pause menu.
 
@@ -58,17 +71,23 @@ Facades, shopfronts, asphalt and street signs are painted onto canvas textures a
 `js/flora.js` builds the trees: date palms with arching fronds, a dry skirt and dates, and dense street trees with
 whitewashed trunks, some of them poincianas in flower. Leaves are alpha-tested cards that sway in the wind.
 
+`js/dress.js` puts things on the ground and in the rooms: litter, bin bags, tyre tracks and dry grass in Masr; hedges, flower beds
+and raked sand in Egypt; the ahwa, the rest stop and the beach club with its dancers.
+
 At night, surfaces near the ground pick up a street-lamp glow (sodium amber in Masr, white LED in Egypt), asphalt mirrors
 the sky and the setting sun, and bulbs are strung over the streets around the ahwa. Mission markers dim at night and fade
 as you walk into them.
 
 ## People and vehicles
 
-`js/actors.js` builds everyone in code, with no model files.
+`js/actors.js` holds the animation and the vehicles, which are built in code with no model files.
 
-People are one skinned mesh each, on an 18-bone skeleton:
-- Bodies have adult proportions, faces, several hair styles, hijab, galabeya, abaya, sunglasses and phones.
-- Long robes are skinned to both thighs, so the cloth swings with the stride.
+People (`js/people.js`) are one skinned mesh each, on a 22-bone skeleton with a jaw, eyelids and eyes:
+- Five body types, fifteen faces, fitted clothes, hair, headscarves, galabeyas and abayas, all in one shared texture and material.
+- Three levels of detail, switched by distance. They blink, glance around and move their mouths when they talk.
+- The bodies, skins, hair and clothes come from [MakeHuman](https://www.makehumancommunity.org/), whose assets are released
+  under CC0. `tools/people/build.py` and `pack.mjs` fit and pack them into `js/people-data.js` and `assets/people/`; robes and
+  scarves are generated there. If that data can't load, simple built-in bodies are used instead.
 - Animation is procedural: a walk and run cycle with knee bend, hip sway and counter-rotating shoulders.
 - Idle poses include breathing and weight shifts, plus "on the phone", "hands behind the back" and "arms crossed".
 - People make an Egyptian "wait" hand gesture while talking, throw their arms up at speeding cars, and turn their heads to follow you.

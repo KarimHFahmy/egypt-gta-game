@@ -8,6 +8,7 @@ const fmt = (o, v) => tr(o).replace(/\{(\w+)\}/g, (_, k) => v[k]);
 
 // Fixed UI strings
 const STR = {
+  card: { ar: 'الكارت بتاعي', en: 'My card' }, cardShare: { ar: 'ابعته', en: 'Share' }, cardSave: { ar: 'نزّله صورة', en: 'Save image' }, cardHint: { ar: 'لو التنزيل مشتغلش، دوس مطوّل على الصورة.', en: 'If saving doesn\'t start, press and hold the picture.' },
   title: { ar: 'مصر ولا Egypt؟', en: 'Masr or Egypt?' },
   sub: { ar: 'بلد واحد… بوشّين. لعبة عالم مفتوح بين مصر و Egypt', en: 'One country, two sides. An open-world game between Masr and Egypt' },
   pitch: {

@@ -29,8 +29,9 @@ function peopleMat(map, nrm) {
   if (nrm) m.normalScale.set(0.9, -0.9);
   // vertex colours are stored as sqrt(colour / 2) so dark cloth keeps its steps and pale cloth can lift the grey sheet
   m.userData.patch = sh => {
+    sh.uniforms.uGlow = NIGHT_U.uGlow;
     sh.vertexShader = 'attribute float kind;\nvarying float vKind;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * color.rgb * 2.0; vKind = kind;');
-    sh.fragmentShader = 'varying float vKind;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying float vKind; uniform float uGlow;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         bool isSkin = abs(vKind - 1.0) < 0.3, isHair = abs(vKind - 2.0) < 0.3, isEye = abs(vKind - 3.0) < 0.3, isShoe = vKind > 3.6;
         if (isHair) { vec2 px = fwidth(vMapUv) * vec2(textureSize(map, 0)); diffuseColor.a *= 1.0 + 0.22 * max(0.0, log2(max(px.x, px.y))); } else diffuseColor.a = 1.0;`)
@@ -38,6 +39,8 @@ function peopleMat(map, nrm) {
         roughnessFactor = isSkin ? 0.56 : isHair ? 0.52 : isEye ? 0.06 : isShoe ? 0.45 : 0.9;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); reflectedLight.indirectDiffuse *= 1.22;
+          { float city = smoothstep(-480.0, -430.0, cameraPosition.z); vec3 lampC = mix(vec3(1.0, 0.62, 0.34), vec3(0.72, 0.8, 1.0) * 0.8, smoothstep(60.0, 110.0, cameraPosition.x)); // street light, as on the walls behind them
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * lampC * (uGlow * city * (0.42 + 0.35 * clamp((vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0) + 0.5 * rim)); }
           if (isSkin) { // light scatters through skin: warmer, softer shading and a faint red edge
             reflectedLight.indirectDiffuse *= vec3(1.10, 1.0, 0.95); reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vec3(0.55, 0.16, 0.10) * rim;
             reflectedLight.directDiffuse += reflectedLight.directDiffuse * vec3(0.10, 0.015, 0.0); reflectedLight.directSpecular *= 0.75;

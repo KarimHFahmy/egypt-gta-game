@@ -111,7 +111,7 @@ function desertRoad(scene) {
   sign(scene, 'استراحة وادي النطرون · فطير مشلتت', '#7a1d1d', '#ffe9b0', rx + 4, 5.4, rz - 5.9, 0, 16, 1.5);
   for (let k = 0; k < 6; k++) palm(rx + 18, rz - 20 + k * 8, 0.85);
   WD.pedRects.push({ x0: rx - 12, x1: rx + 14, z0: rz - 4, z1: rz + 4, zone: 'masr' });
-  WD.pos.restStop = { x: rx + 4, z: rz - 3 };
+  WD.pos.restStop = { x: rx + 4, z: rz - 3 }; dressRest(rx, rz);
   // pivot-irrigation farms: green discs in the sand, as seen from the road around Wadi El Natrun
   for (const [cx, cz, r] of [[-520, -700, 48], [-560, -840, 56], [-280, -640, 44], [-250, -930, 60], [-560, -990, 40], [-300, -780, 36], [-640, -560, 50], [-180, -560, 42]]) {
     (WD.farms || (WD.farms = [])).push([cx, cz, r]); const F = P([cx, cz]); F.geo(new THREE.CylinderGeometry(1, 1, 0.1, 40), mtx(cx, 0.02, cz, 0, r, 1, r), pick(['#5f8f3a', '#6e9a40', '#87a24a', '#567f33']));
@@ -183,10 +183,8 @@ function evilSahel(scene) {
     inst('lounge', mtx(x - 1, 0.25, z, 0), '#ffffff'); inst('lounge', mtx(x + 1.2, 0.25, z, 0), '#ffffff'); }
   P([gx + 60, -1172]).box(gx + 60, 0, -1172, 34, 0.14, 12, '#e1d6c3'); P([gx + 60, -1172]).box(gx + 60, 0.14, -1172, 32, 0.03, 10, '#4fd5e8');
   for (let k = 0; k < 8; k++) inst('lounge', mtx(gx + 46 + k * 4, 0.2, -1165.5, Math.PI), '#ffffff');
-  const dj = gx - 50, djz = -1170, D = P([dj, djz]);
-  D.box(dj, 0, djz, 6, 1.4, 3, '#1a1a1a'); D.box(dj - 4, 0, djz, 1.4, 3, 1.4, '#111'); D.box(dj + 4, 0, djz, 1.4, 3, 1.4, '#111'); D.box(dj, 0.2, djz - 8, 22, 0.08, 10, '#e9e2d3');
-  B('neon', dj, djz).b.box(dj, 1.42, djz + 1.52, 5.8, 0.08, 0.04, '#05d9e8', { ao: false });
-  COL.box(dj - 3, dj + 3, djz - 1.5, djz + 1.5, 1.4);
+  const dj = gx - 50, djz = -1170;
+  dressClub(scene, dj, djz);
   WD.pos.club = { x: dj, z: djz - 3.5 };
   for (let x = ex0 + 12; x < ex1 - 6; x += 18) if (Math.abs(x - gx) > 14) palm(x, wz - 2.6, 0.8);
   WD.wander.push({ x0: ex0 + 10, x1: ex1 - 10, z0: NC.SHORE + 4, z1: wz - 4, zone: 'egypt', n: 0.35 });

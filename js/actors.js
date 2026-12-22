@@ -307,6 +307,18 @@ function idlePose(Q, k, t, p) {
     case 'sit': sr(Q, BN.thL, -1.48, 0, 0.07); sr(Q, BN.shL, 1.42, 0, 0); sr(Q, BN.thR, -1.48, 0, -0.07); sr(Q, BN.shR, 1.42, 0, 0); Q[BN.ftL * 3] = Q[BN.ftR * 3] = 0.05;
       sr(Q, BN.uaL, -0.95, 0, -0.04); sr(Q, BN.faL, -0.55, 0, 0); sr(Q, BN.uaR, -0.95, 0, 0.04); sr(Q, BN.faR, -0.55, 0, 0);
       Q[BN.spine * 3] = -0.1; Q[BN.hips * 3 + 2] = 0; Q[BN.chest * 3 + 2] = 0; Q[BN.head * 3 + 1] *= 0.5; break;
+    case 'tea': sr(Q, BN.thL, -1.45, 0, 0.12); sr(Q, BN.shL, 1.45, 0, 0); sr(Q, BN.thR, -1.45, 0, -0.12); sr(Q, BN.shR, 1.45, 0, 0); // on an ahwa chair, one hand on the thigh, a slow sip now and then
+      { const s = clamp(Math.sin(t * 0.5 + o * 3) * 6 - 4.6, 0, 1), a = Math.sin(t * 0.7 + o) * 0.05; sr(Q, BN.uaL, -0.45, 0, 0.1); sr(Q, BN.faL, -0.85, 0, -0.2); sr(Q, BN.uaR, -0.55 - s * 0.35, 0, -0.06); sr(Q, BN.faR, -0.75 - s * 1.35, 0, 0.12 + s * 0.35);
+        Q[BN.spine * 3] = -0.07 + a; Q[BN.hips * 3 + 2] = 0; Q[BN.chest * 3 + 2] = 0; Q[BN.head * 3] -= s * 0.12; } break;
+    case 'cheer': sr(Q, BN.thL, -1.45, 0, 0.12); sr(Q, BN.shL, 1.45, 0, 0); sr(Q, BN.thR, -1.45, 0, -0.12); sr(Q, BN.shR, 1.45, 0, 0);
+      sr(Q, BN.uaL, -2.5 + Math.sin(t * 9 + o) * 0.2, 0, 0.35); sr(Q, BN.faL, -0.4, 0, 0); sr(Q, BN.uaR, -2.5 + Math.sin(t * 9 + o + 1) * 0.2, 0, -0.35); sr(Q, BN.faR, -0.4, 0, 0); Q[BN.head * 3] = -0.2; Q[BN.hips * 3 + 2] = Q[BN.chest * 3 + 2] = 0; break;
+    case 'dance': { // two-step on the beat, arms up on the good bits
+      const b = t * 6.6, s = Math.sin(b / 2), c = Math.abs(Math.sin(b / 2)), up = clamp(Math.sin(t * 0.4 + o * 5) * 3, 0, 1); p.dance = c;
+      Q[BN.hips * 3 + 1] = s * 0.2; Q[BN.hips * 3 + 2] = s * 0.09; Q[BN.spine * 3 + 1] = -s * 0.24; Q[BN.chest * 3 + 2] = -s * 0.1; Q[BN.head * 3] = 0.06 + Math.sin(b) * 0.09;
+      for (const [L, k] of [[1, 1], [0, -1]]) { const l = clamp(k * s, 0, 1), th = L ? BN.thL : BN.thR, sh = L ? BN.shL : BN.shR, ua = L ? BN.uaL : BN.uaR, fa = L ? BN.faL : BN.faR;
+        sr(Q, th, -0.1 - l * 0.32, 0, k * 0.1); sr(Q, sh, 0.16 + l * 0.6, 0, 0); sr(Q, ua, lerp(-0.5 + k * s * 0.3, -2.35 + s * 0.2, up), 0, k * lerp(0.28, 0.42, up)); sr(Q, fa, lerp(-1.3 - c * 0.25, -0.7 + k * s * 0.35, up), 0, -k * 0.25); } break; }
+    case 'dj': { const b = t * 6.6, h = clamp(Math.sin(t * 0.33) * 5 - 3, 0, 1); Q[BN.spine * 3] = 0.2; Q[BN.head * 3] = 0.2 + Math.sin(b) * 0.1; Q[BN.hips * 3 + 2] = Math.sin(b / 2) * 0.05;
+      sr(Q, BN.uaL, -0.75, 0, 0.12); sr(Q, BN.faL, -0.75 + Math.sin(t * 3) * 0.08, 0, -0.1); sr(Q, BN.uaR, lerp(-0.7, -2.7, h), 0, -0.14); sr(Q, BN.faR, lerp(-0.8, -0.3 + Math.sin(b) * 0.25, h), 0, 0.1); break; }
     case 'down': sr(Q, BN.uaL, -0.3, 0, 1.25); sr(Q, BN.faL, -0.5, 0, 0); sr(Q, BN.uaR, -0.15, 0, -1.1); sr(Q, BN.faR, -0.8, 0, 0);
       sr(Q, BN.thL, -0.55, 0, 0.12); sr(Q, BN.shL, 1.0, 0, 0); sr(Q, BN.thR, 0.05, 0, -0.12); Q[BN.shR * 3] = 0.1; Q[BN.head * 3] = -0.25; Q[BN.head * 3 + 1] = 0.5; break;
     case 'air': sr(Q, BN.thL, -0.75, 0, 0.05); sr(Q, BN.shL, 1.25, 0, 0); sr(Q, BN.thR, -0.25, 0, -0.05); sr(Q, BN.shR, 0.85, 0, 0); sr(Q, BN.uaL, -0.7, 0, 0.45); sr(Q, BN.uaR, -0.5, 0, -0.45); break;
@@ -340,8 +352,8 @@ function animPerson(p, dt, s) {
   idlePose(Q, p.gk, p.t, p);
   if (p.gx < 1) { const w = p.gx * p.gx * (3 - 2 * p.gx), S = p.Qs; for (let i = 0; i < Q.length; i++) Q[i] = S[i] + (Q[i] - S[i]) * w; }
   p.Qb.set(Q); p.qbOk = true;
-  let bob = 0;
-  if (p.amp > 0.01 && k !== 'sit' && k !== 'down') {
+  let bob = k === 'dance' ? -0.035 * (1 - (p.dance || 0)) : 0;
+  if (p.amp > 0.01 && k !== 'sit' && k !== 'tea' && k !== 'down') {
     walkPose(Q2, p.ph, p.run, p); const a = p.amp;
     for (let i = 0; i < Q.length; i++) Q[i] += (Q2[i] - Q[i]) * a;
     bob = p.bob * a;
@@ -743,7 +755,7 @@ class Ped {
     } else if (this.state === 'goto' && this.gestT > 0) { // finish the gesture, then set off
       this.gestT -= dt; animPerson(this.p, dt, { pose: this.gest, look });
     } else if (this.state === 'goto') { // a story character walking straight to a spot, then standing there
-      const dx = this.tgt.x - this.pos.x, dz = this.tgt.z - this.pos.z, d = Math.hypot(dx, dz), sp = Math.min(1.7, d / Math.max(dt, 1e-3));
+      const dx = this.tgt.x - this.pos.x, dz = this.tgt.z - this.pos.z, d = Math.hypot(dx, dz), sp = Math.min(this.gs || 1.7, d / Math.max(dt, 1e-3));
       if (d > 0.01) { this.pos.x += dx / d * sp * dt; this.pos.z += dz / d * sp * dt; this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8); }
       animPerson(this.p, dt, { speed: sp });
       if (d < 0.5) { this.state = 'static'; const f = this.onArrive; this.onArrive = null; if (f) f(this); }
