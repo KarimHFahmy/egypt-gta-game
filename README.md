@@ -65,13 +65,23 @@ also carries `UnrealBloomPass` and `ShaderPass`. To rebuild it, run `tools/build
 - HDR bloom and a colour grade (warm and dusty in Masr, clean in Egypt);
 - instanced contact shadows and street-lamp light pools.
 
+`js/gfx.js` holds what the High graphics setting adds:
+- PBR surfaces: a normal and roughness texture for each road, wall and ground material, worked out from the painted canvases at load
+  time, so there is nothing extra to download;
+- planar reflections: the scene is mirrored once per frame for the Nile, the sea, the lagoon and street puddles;
+- volumetric light: sun shafts marched against the shadow map, street-lamp halos and headlight beams, at low resolution;
+- grass blades and pebbles scattered around the camera, always in the same places;
+- a governor that drops volumetrics, then reflections, then resolution if the frame rate stays low.
+
+Fast mode uses plain materials and skips all of these.
+
 Facades, shopfronts, asphalt and street signs are painted onto canvas textures at load time in
 `js/engine.js` and `js/world.js`. The pause menu has a Graphics switch (High/Fast) for slower phones.
 
 `js/flora.js` builds the trees: date palms with arching fronds, a dry skirt and dates, and dense street trees with
 whitewashed trunks, some of them poincianas in flower. Leaves are alpha-tested cards that sway in the wind.
 
-`js/dress.js` puts things on the ground and in the rooms: litter, bin bags, tyre tracks and dry grass in Masr; hedges, flower beds
+`js/dress.js` puts things on the ground, on the buildings (AC units, washing, neon) and in the rooms: litter, bin bags, tyre tracks and dry grass in Masr; hedges, flower beds
 and raked sand in Egypt; the ahwa, the rest stop and the beach club with its dancers.
 
 At night, surfaces near the ground pick up a street-lamp glow (sodium amber in Masr, white LED in Egypt), asphalt mirrors

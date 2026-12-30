@@ -36,11 +36,10 @@ async function init() {
   // people data downloads while the city is built; if it can't be had, the simple bodies take over
   const people = loadPeople().catch(e => console.warn('people data unavailable', e));
   buildWorld(scene);
-  setActorEnv(makeEnvMap(renderer)); initFarTraffic(scene);
+  RD.env = makeEnvMap(renderer); setActorEnv(RD.env); makeBlobs(scene, 160); makeBeams(scene, 48); initGfx(scene); initFarTraffic(scene);
   clock = new THREE.Timer(); clock.connect(document);
   await Promise.race([people, new Promise(r => setTimeout(r, 45000))]);
   spawnAll();
-  makeBlobs(scene, 160); makeBeams(scene, 48);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   bindInput();
   applyLang();
@@ -199,7 +198,7 @@ function bindInput() {
   $('pResume').onclick = () => setPause(false); $('pLang').onclick = () => toggleLang();
   $('pSound').onclick = () => { AU.setOn(!AU.on); applyLang(); };
   $('pShake').onclick = () => { SHAKE.on = !SHAKE.on; try { localStorage.setItem('masr-egypt-shake', SHAKE.on ? 'on' : 'off'); } catch (e) {} applyLang(); };
-  $('pGfx').onclick = () => { RD.high = !RD.high; try { localStorage.setItem('masr-egypt-gfx', RD.high ? 'high' : 'fast'); } catch (e) {} applyQuality(renderer); applyLang(); };
+  $('pGfx').onclick = () => { RD.high = !RD.high; try { localStorage.setItem('masr-egypt-gfx', RD.high ? 'high' : 'fast'); } catch (e) {} setGfx(scene); applyLang(); };
   $('pRestart').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); };
   $('btnPause').onclick = () => setPause(!G.paused); $('btnLang').onclick = () => toggleLang();
   $('mapClose').onclick = () => toggleMap(false);
@@ -1046,13 +1045,13 @@ function lighting() {
   sun.shadow.intensity = moonUp ? 0.5 : 0.78 + 0.1 * ex;
   hemi.color.copy(SKY.hemiNight).lerp(SKY.hemiDay, day).lerp(SKY.setHz, dusk * 0.25); hemi.groundColor.copy(SKY.gndNight).lerp(SKY.gndDay, day);
   const party = CLUB.c ? night * clamp(1.5 - Math.hypot(CLUB.x - cam.position.x, CLUB.z - cam.position.z) / 40, 0, 1) : 0; if (party) hemi.color.lerp(_party.setHSL((G.time * 0.07) % 1, 0.45, 0.72), party * 0.6);
-  hemi.intensity = 0.95 + 0.85 * day + party * 2.2; setActorEnvLevel(lerp(0.12, 1, day));
+  hemi.intensity = 0.95 + 0.85 * day + party * 2.2; setActorEnvLevel(lerp(0.12, 1, day)); pbrEnv(lerp(0.07, 1, day));
   // water
   for (const w of RD.waters) { const u = w.uniforms; u.time.value = G.time; u.sunDir.value.copy(moonUp ? ld : _sd); u.sunCol.value.copy(sun.color).multiplyScalar(moonUp ? 0.5 : 1.2 * day + 0.1); u.sky.value.copy(hz).lerp(top, 0.35); u.lights.value = night; u.dayK.value = day; }
   // the city lights up as it gets properly dark (smoothstep on darkness, not a linear fade)
   let dark = clamp(1 - day * 1.3, 0, 1); dark = dark * dark * (3 - 2 * dark);
   const grid = LIFE.grid; // power cuts
-  for (const m of WD.mats) m.emissiveIntensity = grid * dark * (m === MAT.shop ? 0.62 : 1.0);
+  for (const m of WD.mats) m.emissiveIntensity = grid * dark * (m.userData.kind === 'shop' ? 0.62 : 1.0);
   for (const m of WD.signs) m.emissiveIntensity = grid * dark * 0.55;
   if (WD.lamps) WD.lamps.color.setScalar(lerp(0.4, 4.5, dark * grid));
   if (RD.pools) RD.pools.material.opacity = grid * dark * 0.42;
@@ -1064,8 +1063,8 @@ function lighting() {
   // grade: warm dusty Masr, clean saturated Egypt, cool nights
   if (RD.grade) { const u = RD.grade.uniforms;
     u.tint.value.set(lerp(1.05, 0.99, ex) * lerp(1, 0.92, night), 1.0, lerp(0.93, 1.03, ex) * lerp(1, 1.1, night)); u.sat.value = lerp(1.0, 1.16, ex) * lerp(1, 0.9, night); u.vig.value = 0.3 + 0.12 * night; }
-  playerLights(dark);
-  if (RD.bloom) { RD.bloom.strength = lerp(0.3, 0.5, dark); RD.bloom.threshold = lerp(2.2, 0.95, dark); RD.bloom.radius = lerp(0.5, 0.35, dark); }
+  playerLights(dark); volLights(day, dusk, dark, ex, el, grid);
+  if (RD.bloom) { RD.bloom.strength = lerp(0.3, 0.62, dark); RD.bloom.threshold = lerp(2.2, 0.95, dark); RD.bloom.radius = lerp(0.5, 0.5, dark); }
   renderer.toneMappingExposure = lerp(1.0, 1.22, dark); // the eye adapts to the dark
 }
 
@@ -1262,7 +1261,7 @@ function loop() {
   requestAnimationFrame(loop);
   clock.update(); const dt = Math.min(0.05, clock.getDelta());
   updateBoats(dt, performance.now() / 1000);
-  if (!G.started) { attract(dt); renderer.render(scene, cam); return; }
+  if (!G.started) { attract(dt); drawFrame(); return; }
   if (!G.paused && !G.map) {
     playerUpdate(dt); worldUpdate(dt); missionUpdate(dt); if (RIDE) rideTick(dt); cameraUpdate(dt); bubbles(dt);
     // markers
@@ -1278,7 +1277,7 @@ function loop() {
   }
   farTraffic(G.vehicles, cam.position.x, cam.position.z, P && P.vehicle);
   if (frameN++ % 8 === 0) { const cf = scene.fog.far + 40; updateParked(cam.position.x, cam.position.z, cf); distanceCull(cam.position.x, cam.position.z, cf); }
-  renderer.render(scene, cam);
+  drawFrame(); gfxGovern(clock.getDelta() * 1000);
 }
 
 { const boot = () => init().catch(e => { console.error(e); $('loading').textContent = 'Error: ' + e.message; });

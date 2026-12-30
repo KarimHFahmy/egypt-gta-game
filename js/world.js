@@ -7,7 +7,7 @@ const WD = {
   ZE: [-390, -350, -280, -210, -140, -70, 0, 70, 140, 150, 210, 280, 350],
   COAST: -390, CX: [130, 240, 350], CZ: [-300, -150, 0, 150, 300],
   WALL: { x0: 100, x1: 440, z0: -370, z1: 370 }, BR: [-390, 0, 210], NILE: 35, CITYN: -398,
-  nodes: new Map(), edges: [], parked: [], pedRects: [], wander: [], villas: [], pos: {}, gates: [], mats: [], lamps: null, signs: [], water: [],
+  nodes: new Map(), edges: [], parked: [], pedRects: [], wander: [], villas: [], pos: {}, gates: [], mats: [], lamps: null, signs: [], water: [], fronts: [], lampPts: [],
 };
 const hwOf = x => (x === -50 || x === 50) ? 8 : 7;
 const AREAS = []; // raised sidewalks / plazas {x0,x1,z0,z1,y}
@@ -130,12 +130,12 @@ function makeMaterials() {
     road: new THREE.MeshLambertMaterial({ map: roadTex(), vertexColors: true }),
     curb: new THREE.MeshLambertMaterial({ map: curbTex(), vertexColors: true }),
     tile: new THREE.MeshLambertMaterial({ map: tileTex(), vertexColors: true }),
-    grass: new THREE.MeshLambertMaterial({ map: grassTex(), vertexColors: true }),
+    grass: new THREE.MeshLambertMaterial({ map: grassTex(), vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }),
     signs: new THREE.MeshLambertMaterial({ map: streetSignAtlas(), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0 }),
     sea: waterMat({ deep: '#1d6d86', amp: 1, scale: 0.6 }), nile: waterMat({ deep: '#2a6f6a', amp: 0.8, scale: 1 }), lagoon: waterMat({ deep: '#21b8c4', amp: 0.4, scale: 1.4, glow: 0.24 }),
     neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
-  for (const k of ['plaster', 'classic', 'brick', 'glass', 'villa', 'shop', 'plain', 'tile', 'curb', 'grass', 'road']) streetGlow(MAT[k], k);
+  for (const k of ['plaster', 'classic', 'brick', 'glass', 'villa', 'shop', 'plain', 'tile', 'curb', 'grass', 'road']) { streetGlow(MAT[k], k); pbrPair(k, MAT[k]); }
   MAT.signs.emissiveMap = MAT.signs.map; WD.signs.push(MAT.signs);
 }
 
@@ -143,10 +143,12 @@ function makeMaterials() {
 // white LED in Egypt), and asphalt gets a sheen that mirrors the sky and the low sun. All of it is one term per pixel.
 const NIGHT_U = { uGlow: { value: 0 }, uSheen: { value: new THREE.Color(0, 0, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) }, uSunD: { value: new THREE.Vector3(0, 1, 0) } };
 const GLOW_K = { road: 1.15, grass: 0.35, glass: 0.4, shop: 0.95 };
-function streetGlow(m, kind) {
+function streetGlow(m, kind, pbr) {
   const road = kind === 'road';
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, NIGHT_U);
+    Object.assign(sh.uniforms, NIGHT_U, road && pbr ? GFX_U : null);
+    if (pbr) for (const [a, b] of PBR_FRAG(road)) sh.fragmentShader = sh.fragmentShader.replace(a, b);
+    if (road && pbr) sh.fragmentShader = 'uniform sampler2D uRefl, uNoise; uniform mat4 uReflM; uniform float uReflOn;\n' + sh.fragmentShader;
     sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWp = (modelMatrix * wq).xyz; }');
     sh.fragmentShader = 'varying vec3 vWp; uniform float uGlow; uniform vec3 uSheen, uSunC, uSunD;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float city = smoothstep(-480.0, -430.0, vWp.z) * (1.0 - smoothstep(400.0, 470.0, abs(vWp.x))) * (1.0 - smoothstep(395.0, 430.0, vWp.z));
@@ -154,14 +156,17 @@ function streetGlow(m, kind) {
         float ripple = 0.72 + 0.28 * sin(vWp.x * 0.185) * sin(vWp.z * 0.165);
         totalEmissiveRadiance += diffuseColor.rgb * lampC * (uGlow * city * ripple * exp(-max(vWp.y, 0.0) * 0.2) * ${(GLOW_K[kind] ?? 0.8).toFixed(2)});
         ${road ? `vec3 V = normalize(cameraPosition - vWp); float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0), gr = 0.55 + diffuseColor.g * 1.6;
-        totalEmissiveRadiance += uSheen * fr * gr + uSunC * pow(max(dot(reflect(-uSunD, vec3(0.0, 1.0, 0.0)), V), 0.0), 24.0) * fr * gr;` : ''} }`);
+        totalEmissiveRadiance += uSheen * fr * gr + uSunC * pow(max(dot(reflect(-uSunD, vec3(0.0, 1.0, 0.0)), V), 0.0), 24.0) * fr * gr;${pbr ? ROAD_REFL : ''}` : ''}
+        ${kind === 'shop' ? 'float hi = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), lo = min(totalEmissiveRadiance.r, min(totalEmissiveRadiance.g, totalEmissiveRadiance.b)); totalEmissiveRadiance *= 1.0 + 1.6 * uGlow * (hi - lo) / max(hi, 0.05);' : ''} }`);
   };
-  m.customProgramCacheKey = () => 'glow' + kind;
+  m.customProgramCacheKey = () => 'glow' + kind + (pbr ? 'P' : '');
 }
 
 // ---------- helpers ----------
 function plane(scene, x0, x1, z0, z1, y, color, mat) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat || new THREE.MeshLambertMaterial({ color }));
+  // cut into ~120 m pieces: one kilometre-wide triangle interpolates depth too coarsely and flickers through what lies on it
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.min(50, Math.ceil((x1 - x0) / 120)), Math.min(50, Math.ceil((z1 - z0) / 120))); if (!mat) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * (x1 - x0) / 3.2, u.getY(i) * (z1 - z0) / 3.2); }
+  const m = new THREE.Mesh(g, mat || pbrPair('dirt', new THREE.MeshLambertMaterial({ color })));
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); return m;
 }
 function sign(scene, text, bg, fg, x, y, z, ry, w, h) {
@@ -200,7 +205,7 @@ function masrBuilding(x0, x1, z0, z1, sides, o = {}) {
       const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 7));
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, px = lerp(ax, bx, t) + nx * 1.7, pz = lerp(az, bz, t) + nz * 1.7; SHOP_POOLS.push([px, pz, groundY(px, pz) + 0.02, 5.2, '#8a6a40']); }
     } }
-  COL.box(x0, x1, z0, z1, h, { bld: brick ? 'brick' : 'masr' });
+  COL.box(x0, x1, z0, z1, h, { bld: brick ? 'brick' : 'masr' }); WD.fronts.push({ x0, x1, z0, z1, sides, floors, shops: !o.noShops });
   const P = B('plain', cx, cz).b;
   // unfinished top floor + rebar: the classic "we'll finish it for the son's wedding"
   if (brick || rnd() < 0.35) {
@@ -337,7 +342,9 @@ function compound(scene) {
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
     const x0 = xs[i] + (i ? 7 : 1), x1 = xs[i + 1] - (i < xs.length - 2 ? 7 : 1), z0 = zs[j] + (j ? 7 : 1), z1 = zs[j + 1] - (j < zs.length - 2 ? 7 : 1);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    B('grass', cx, cz).b.box(cx, 0, cz, x1 - x0, 0.12, z1 - z0, '#ffffff', { ao: false, topUV: (x, z) => [x / 8, z / 8] });
+    B('grass', cx, cz).b.box(cx, 0, cz, x1 - x0, 0.12, z1 - z0, '#ffffff', { ao: false, top: false });
+    { const nx = Math.ceil((x1 - x0) / 24), nz = Math.ceil((z1 - z0) / 24), w = (x1 - x0) / nx, d = (z1 - z0) / nz; // laid in strips, like turf: huge triangles lose depth precision
+      for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) B('grass', cx, cz).b.box(x0 + (a + 0.5) * w, 0, z0 + (b + 0.5) * d, w, 0.12, d, '#ffffff', { ao: false, sides: false, topUV: (x, z) => [x / 8, z / 8] }); }
     AREAS.push({ x0, x1, z0, z1, y: 0.12 });
     WD.pedRects.push({ x0: x0 + 1.5, x1: x1 - 1.5, z0: z0 + 1.5, z1: z1 - 1.5, zone: 'egypt' });
     const curb = B('curb', cx, cz).b;
@@ -601,7 +608,7 @@ function flushInst(scene) {
       im.castShadow = !NOSHADOW[k]; im.receiveShadow = !!DECALS[k]; im.userData.cut = NEARBY[k] || 0;
       scene.add(im);
     }
-    if (k === 'lampB') WD.lamps = m;
+    if (k === 'lampB') { WD.lamps = m; WD.lampPts = INST[k].map(([mm, c]) => [mm.elements[12], mm.elements[13], mm.elements[14], c]); }
   }
 }
 
@@ -643,7 +650,7 @@ function buildCullList(scene) {
 function buildWorld(scene) {
   makeMaterials(); buildGraph();
   const sand = (() => { const c = mkCanvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#d9bd8e'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, 4000, 0.35, ['#c9a874', '#e8d1a6', '#bf9b66']); const t = texFrom(c); t.repeat.set(400, 400); return t; })();
-  plane(scene, -3000, 3000, -3000, 3000, -0.06, null, new THREE.MeshLambertMaterial({ map: sand }));
+  plane(scene, -3000, 3000, -3000, 3000, -0.06, null, pbrPair('sand', new THREE.MeshLambertMaterial({ map: sand, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })));
   plane(scene, -446, -35, -398, 400, 0, '#ab9a7f');
   plane(scene, 35, 100, -398, 400, 0, '#bcae91');
   plane(scene, 100, 446, -398, -370, 0, '#bcae91');
@@ -726,7 +733,7 @@ function buildWorld(scene) {
   const cm = (geo, x, y, z) => { const m = new THREE.Mesh(geo, cit); m.position.set(x, y, z); CG.add(m); };
   cm(new THREE.BoxGeometry(260, 60, 120), 0, 30, 0); cm(new THREE.BoxGeometry(90, 40, 90), 0, 80, 0); cm(new THREE.SphereGeometry(42, 20, 10, 0, 6.3, 0, 1.6), 0, 100, 0);
   for (const s of [-1, 1]) { cm(new THREE.SphereGeometry(22, 14, 8, 0, 6.3, 0, 1.6), s * 50, 100, 0); cm(new THREE.CylinderGeometry(4, 5, 150, 8), s * 52, 135, 52); cm(new THREE.ConeGeometry(5, 26, 8), s * 52, 223, 52); }
-  dressMasr(); dressRoad(); dressEgypt(); lifeWorld(scene);
+  dressMasr(); dressRoad(); dressEgypt(); lifeWorld(scene); dressFacades(); scanLawns();
   lamps(); flushInst(scene); parkedBatch(scene);
   WD.poolPts.push(...SHOP_POOLS); makePools(scene, WD.poolPts); WD.poolPts.forEach(([, , , , c], i) => RD.pools.setColorAt(i, new THREE.Color(c))); RD.pools.instanceColor.needsUpdate = true;
   const CAST = { plaster: 1, classic: 1, brick: 1, glass: 1, villa: 1, plain: 1 };

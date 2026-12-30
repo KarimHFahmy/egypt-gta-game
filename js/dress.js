@@ -15,7 +15,7 @@ function decalMat(w, h, draw, color, opacity = 0.6) {
 }
 const DECALS = { dTyre: 1, dFoot: 1, dStain: 1, dRake: 1 };
 // metres knocked off the usual draw distance, per small prop
-const NEARBY = { hedge: 150, topi: 150, litter: 170, sack: 60, tuft: 120, flowP: 120, flowW: 120, dTyre: 130, dFoot: 200, dStain: 170, dRake: 100, chair: 100, tabA: 100, shisha: 180, lounge: 60, rock: 60 };
+const NEARBY = { ac: 330, wash: 310, hedge: 150, topi: 150, litter: 170, sack: 60, tuft: 120, flowP: 120, flowW: 120, dTyre: 130, dFoot: 200, dStain: 170, dRake: 100, chair: 100, tabA: 100, shisha: 180, lounge: 60, rock: 60 };
 
 function dressKinds() {
   const solid = (...parts) => { const L = new Leafy(); for (const [g, m, c] of parts) L.solid(g, m, lin(c)); return L.geo(); };
@@ -51,6 +51,10 @@ function dressKinds() {
       [new THREE.CylinderGeometry(0.035, 0.03, 0.2, 6), mtx(0.24, 0.035, -0.22, 0.8, 1, 1, 1, Math.PI / 2), '#a9d4e6'], [new THREE.CylinderGeometry(0.04, 0.03, 0.1, 7), mtx(-0.44, 0.04, -0.14, 2.1, 1, 1, 1, Math.PI / 2), '#f4f4f4']), vc()],
     crate: [solid(bx(0, 0.16, 0, 0.5, 0.32, 0.36, '#ffffff'), bx(0, 0.33, 0, 0.44, 0.02, 0.3, '#555555'), ...[0, 1, 2, 3, 4, 5].map(k => cy(-0.15 + (k % 3) * 0.15, 0.38, k < 3 ? -0.07 : 0.07, 0.025, 0.04, 0.14, '#3d5a3a', 6))), vc()],
     tyre: [solid([new THREE.TorusGeometry(0.27, 0.1, 6, 12), mtx(0, 0.1, 0, 0, 1, 1, 1, Math.PI / 2), '#ffffff']), vc()],
+    // window AC: case, grille slats, fan guard, bracket
+    ac: [solid(bx(0, 0.3, 0.24, 0.82, 0.56, 0.36, '#ffffff'), [new THREE.PlaneGeometry(0.42, 0.38), mtx(-0.16, 0.3, 0.424), '#a3a39b'], [new THREE.CircleGeometry(0.17, 10), mtx(0.22, 0.3, 0.424), '#55554f'], ...[-1, 1].map(s => bx(s * 0.3, 0.0, 0.2, 0.04, 0.04, 0.42, '#6a5a4a'))), vc()],
+    // a line of washing: shirts, a towel, a sheet
+    wash: [solid(bx(0, 0.98, 0.5, 2.5, 0.012, 0.012, '#dddddd'), ...[-1, 1].map(s => bx(s * 1.25, 0.96, 0.25, 0.04, 0.04, 0.5, '#6a5a4a')), ...[[-0.95, 0.4, 0.52, '#ffffff'], [-0.45, 0.42, 0.6, '#f0f0f0'], [0.08, 0.5, 0.82, '#ffffff'], [0.62, 0.38, 0.55, '#e6e6e6'], [1.02, 0.28, 0.42, '#ffffff']].map(([x, w, h, c], i) => bx(x, 0.98 - h / 2, 0.5, w, h, 0.015, c, 0, 0, (i % 3 - 1) * 0.12))), (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); streetGlow(m, 'prop'); const own = m.onBeforeCompile; m.onBeforeCompile = sh => { own(sh); sh.uniforms.uT = FLORA.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = max(0.0, 0.95 - position.y); transformed.z += k * 0.3 * sin(uT * 1.7 + instanceMatrix[3].x + instanceMatrix[3].z + position.x * 2.0); }'); }; m.customProgramCacheKey = () => 'wash'; return m; })()],
     rock: [new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshLambertMaterial()],
     tuft: [cards(3, 0.9, 0.55, '#7d6a3a', '#cdb676').geo(), blade], hedge: [hedge(), leaf],
     topi: [(() => { const L = new Leafy(); L.solid(new THREE.CylinderGeometry(0.2, 0.15, 0.36, 8), mtx(0, 0.18, 0), lin('#f0ece2')); L.solid(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5), mtx(0, 0.55, 0), lin('#5a4632')); L.solid(new THREE.IcosahedronGeometry(0.38, 1), mtx(0, 1.05, 0), p => lin('#355a22').lerp(lin('#7fa548'), clamp(p.y - 0.65, 0, 1))); return L.geo(); })(), floraMat(null, 0)],
@@ -61,7 +65,7 @@ function dressKinds() {
     dRake: [flat, decalMat(128, 128, (g, w) => { g.lineWidth = 2; g.globalAlpha = 0.55; for (let y = 4; y < 128; y += 8) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / w * 6.283) * 2); g.stroke(); } }, '#a58f68', 0.5)],
   };
 }
-const NOSHADOW = { lampB: 1, hedge: 1, topi: 1, litter: 1, tuft: 1, flowP: 1, flowW: 1, rock: 1, ...DECALS };
+const NOSHADOW = { lampB: 1, ac: 1, wash: 1, hedge: 1, topi: 1, litter: 1, tuft: 1, flowP: 1, flowW: 1, rock: 1, ...DECALS };
 const free = (x, z) => !COL.inside(x, 0.3, z);
 
 // ---------- Masr: worn ----------
@@ -83,6 +87,25 @@ function dressMasr() {
   for (let i = 0; i < 420; i++) { const x = dr(98.1, 98.9), z = dr(-368, 368); if (!free(x, z) || Math.abs(z) < 9 || Math.abs(z - 150) < 9) continue; const s = dr(0.6, 1.4); inst('tuft', mtx(x, 0, z, dr(0, 6.28), s, s, s), dpick(['#ffffff', '#e8e0b8', '#d8c890'])); if (i % 5 === 0) inst('litter', mtx(x + 1, 0, z, dr(0, 6.28)), '#ffffff'); }
   for (let i = 0; i < 260; i++) { const s = dr() < 0.5 ? -1 : 1, x = s * dr(35.6, 37.2), z = dr(-380, 395); if (WD.BR.some(b => Math.abs(z - b) < 11)) continue; const k = dr(0.6, 1.2); inst('tuft', mtx(x, 0.55, z, dr(0, 6.28), k, k * 1.3, k), dpick(['#c9d49a', '#a9bf78', '#ffffff'])); }
   for (let i = 0; i < 150; i++) { const e = dr() < 0.5 ? -443 : -409, x = e + dr(-1.6, 1.6), z = dr(-390, 395); if (free(x, z)) inst('tuft', mtx(x, groundY(x, z), z, dr(0, 6.28), 0.9, 0.9, 0.9), '#ffffff'); }
+}
+// what people hang on their buildings: AC units, washing, and neon round the shop signs that can afford it
+function dressFacades() {
+  const neon = ['#ff2d6f', '#19e3ff', '#ffd21f', '#35ff7a', '#ff6a1f', '#b06bff'];
+  for (const f of WD.fronts) for (const s of f.sides) {
+    const [ox, oz] = SIDE[s], v = s > 1, a = v ? f.z0 : f.x0, len = v ? f.z1 - f.z0 : f.x1 - f.x0, wall = s === 0 ? f.z1 : s === 1 ? f.z0 : s === 2 ? f.x1 : f.x0, ry = SIDE[s][2];
+    const at = (t, out) => v ? [wall + ox * out, a + t] : [a + t, wall + oz * out];
+    for (let fl = 1; fl < f.floors; fl++) for (let t = 2; t < len - 1; t += 4) {
+      const r = dr(), y = fl * 3.5; // bay centres are windows and balconies, the piers between them carry the AC
+      if (r < 0.2 && t > 3) { const [x, z] = at(t - 2, 0); inst('ac', mtx(x, y + 0.7 + dr(-0.2, 0.5), z, ry), dpick(['#f2f1ea', '#e4e2d6', '#d8d2c0'])); }
+      else if (r > 0.9) { const [x, z] = at(t, 0.55); inst('wash', mtx(x, y - 0.35, z, ry), dpick(['#ffffff', '#ff9d8a', '#9cc4ff', '#ffe08a', '#a8e6b0', '#e8b8ff'])); }
+    }
+    if (f.shops) for (let t = 0; t + 4 <= len; t += 4) if (dr() < 0.17) { // tube frame round the sign band
+      const c = dpick(neon), y0 = 2.53, y1 = 3.4, N = B('neon', ...at(t + 2, 0.1)).b, bar = (u, y, w, h) => { const [x, z] = at(u, 0.13); N.box(x, y, z, v ? 0.045 : w, h, v ? w : 0.045, c, { ao: false }); };
+      bar(t + 2, y0, 3.5, 0.045); bar(t + 2, y1, 3.5, 0.045); bar(t + 0.27, y0, 0.045, y1 - y0); bar(t + 3.73, y0, 0.045, y1 - y0);
+      const [px, pz] = at(t + 2, 1.6); SHOP_POOLS.push([px, pz, groundY(px, pz) + 0.02, 5, c]);
+    }
+  }
+  const T = WD.pos.tower; if (T) { let y = 0; for (const [s, h] of [[30, 60], [26, 60], [22, 50], [17, 40], [12, 26]]) { const N = B('neon', T.x, T.z).b; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) N.box(T.x + i * (s / 2 + 0.05), y, T.z + j * (s / 2 + 0.05), 0.22, h, 0.22, '#bfe4ff', { ao: false }); y += h; } }
 }
 // ---------- the desert road and the free beach ----------
 function dressRoad() {

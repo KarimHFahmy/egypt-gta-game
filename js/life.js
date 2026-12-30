@@ -297,7 +297,7 @@ function drawCard() {
   // a real photo of the city, taken now from the bridge
   const pp = cam.position.clone(), pq = cam.quaternion.clone(), asp = cam.aspect, fov = cam.fov, vis = P.g.visible, pt = G.dayT, sz = renderer.getSize(new THREE.Vector2()), mk = []; scene.traverse(o => { if (o.visible && (o === MK.target.g || MK.givers.some(m => m.g === o) || MK.shops.some(m => m.g === o))) { mk.push(o); o.visible = false; } });
   G.dayT = 0.72; cam.position.set(-33, 4.6, 5.5); cam.lookAt(-60, 7.5, -2); cam.fov = 58; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); for (let k = 0; k < 40; k++) lighting(); distanceCull(cam.position.x, cam.position.z, scene.fog.far + 40);
-  renderer.render(scene, cam); const src = renderer.domElement, sw = src.width, sh = src.height, k = Math.max(W / sw, 800 / sh); g.fillStyle = '#1a120b'; g.fillRect(0, 0, W, H); g.drawImage(src, (W - sw * k) / 2, (800 - sh * k) / 2, sw * k, sh * k);
+  drawFrame(); const src = renderer.domElement, sw = src.width, sh = src.height, k = Math.max(W / sw, 800 / sh); g.fillStyle = '#1a120b'; g.fillRect(0, 0, W, H); g.drawImage(src, (W - sw * k) / 2, (800 - sh * k) / 2, sw * k, sh * k);
   G.dayT = pt; cam.position.copy(pp); cam.quaternion.copy(pq); cam.fov = fov; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); P.g.visible = vis; mk.forEach(o => { o.visible = true; }); lighting();
   g.fillStyle = '#1a120b'; g.fillRect(0, 800, W, 550); const gr = g.createLinearGradient(0, 480, 0, 802); gr.addColorStop(0, 'rgba(26,18,11,0)'); gr.addColorStop(1, 'rgba(26,18,11,1)'); g.fillStyle = gr; g.fillRect(0, 480, W, 322);
   g.textBaseline = 'alphabetic'; const X = A ? W - 72 : 72; g.direction = A ? 'rtl' : 'ltr'; g.textAlign = A ? 'right' : 'left';

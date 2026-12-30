@@ -1,6 +1,8 @@
 'use strict';
 // ---------- rendering: sky dome, water, post effects, contact shadows, light pools ----------
 // Pipeline (three r187): scene -> HDR half-float target (MSAA) -> bloom -> colour grade -> ACES tone mapping -> sRGB.
+// shared by every surface that mirrors the scene: water and wet asphalt (js/gfx.js renders the mirror)
+const GFX_U = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 }, uNoise: { value: null } };
 const RD = { sky: null, waters: [], bloom: null, grade: null, blobs: null, pools: null, beams: null, high: true };
 
 // Sky: gradient dome + sun disc and glow (HDR, so bloom picks up the sun) + moon + stars.
@@ -44,7 +46,7 @@ function waterMat(o = {}) {
       #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float time, amp, scale, lights, dayK, glow; uniform vec3 deep, sky, sunDir, sunCol; varying vec3 vW;
+      uniform float time, amp, scale, lights, dayK, glow, uReflOn; uniform vec3 deep, sky, sunDir, sunCol; uniform sampler2D uRefl; uniform mat4 uReflM; varying vec3 vW;
       #include <fog_pars_fragment>
       vec2 wv(vec2 p, vec2 d, float k, float s, float a){ float ph = dot(d, p) * k + time * s; return -a * k * cos(ph) * d; }
       void main(){
@@ -55,19 +57,22 @@ function waterMat(o = {}) {
         vec3 n = normalize(vec3(g.x * fk, 1.0, g.y * fk));
         vec3 v = (cameraPosition - vW) / fd;
         float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        vec3 col = mix(deep * mix(glow, 1.0, dayK), sky, 0.12 + 0.8 * fres); // the body colour is lit water: it fades with daylight
+        vec4 rp = uReflM * vec4(vW, 1.0); vec2 ruv = rp.xy / rp.w + vec2(n.x, n.z) * vec2(0.35, 0.55) / (1.0 + fd * 0.02);
+        vec3 mir = mix(sky, min(textureLod(uRefl, ruv, 0.8).rgb, vec3(10.0)), uReflOn);
+        vec3 col = mix(deep * mix(glow, 1.0, dayK), mir, 0.12 + 0.8 * fres); // the body colour is lit water: it fades with daylight
         float spec = pow(max(dot(reflect(-sunDir, n), v), 0.0), 220.0) * smoothstep(-0.02, 0.1, sunDir.y);
         col += sunCol * spec * 6.0;
         // night: the skyline's lights reflected in the ripples. Only reflections that graze the horizon pick them up,
         // so they stretch into vertical streaks toward the viewer instead of tiling the surface.
         vec3 rf = reflect(-v, n); float band = smoothstep(0.0, 0.025, rf.y) * (1.0 - smoothstep(0.05, 0.2, rf.y));
         float az = atan(rf.x, rf.z), lamp = pow(max(0.0, sin(az * 38.0 + 0.4) * sin(az * 13.0 + 1.3)), 10.0);
-        col += vec3(1.0, 0.74, 0.42) * lights * band * (0.08 + 1.4 * lamp);
+        col += vec3(1.0, 0.74, 0.42) * lights * band * (0.08 + 1.4 * lamp) * (1.0 - 0.7 * uReflOn);
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }`,
     fog: true,
   });
+  mat.uniforms.uRefl = GFX_U.uRefl; mat.uniforms.uReflM = GFX_U.uReflM; mat.uniforms.uReflOn = GFX_U.uReflOn;
   RD.waters.push(mat); return mat;
 }
 
@@ -89,13 +94,13 @@ function setupPost(renderer) {
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  applyQuality(renderer);
+  makeVolPass(); applyQuality(renderer);
 }
 function applyQuality(renderer) {
   const coarse = matchMedia('(pointer:coarse)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, RD.high ? (coarse ? 1.5 : 1.75) : 1));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, RD.high ? (GQ.level > 2 ? 1 : coarse ? 1.5 : 1.75) : 1));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setEffects(RD.high ? [RD.bloom, RD.grade] : [RD.grade]);
+  renderer.setEffects(RD.high ? (volOn() ? [RD.vol, RD.bloom, RD.grade] : [RD.bloom, RD.grade]) : [RD.grade]);
   if (sun) { const s = RD.high ? 2048 : 1024; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
 }
 
